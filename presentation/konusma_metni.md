@@ -9,7 +9,7 @@
 ## Bölüm 1: Slayt Sunumu (~1 dk 45 sn)
 
 ### Slayt 1 — Açılış (0:00 – 0:15 · 15 sn)
-> "Merhaba, biz **KampüsVision** ekibiyiz. Sınav haftasında kütüphanede yer ararken sadece üzerinde çanta bırakılmış, saatlerdir kimsenin oturmadığı masalar yüzünden hepimiz zaman kaybettik. Bugün bu sorunu **mevcut kampüs kameraları ve yapay zekâ** ile çözen canlı simülasyonumuzu göstereceğiz."
+> "Merhaba, biz **KampüsVision** ekibiyiz. Sınav haftasında kütüphanede yer ararken sadece üzerinde çanta bırakılmış, saatlerdir kimsenin oturmadığı masalar yüzünden hepimiz zaman kaybettik. Bugün bu sorunu **yerel yapay zekâ modelleri ve mevcut kampüs kameralarıyla 0 maliyetle** çözen canlı sistemimizi göstereceğiz."
 
 ### Slayt 2 — 1. Hangi Problemi Çözüyoruz? (0:15 – 0:40 · 25 sn)
 > "Kampüste iki somut problem var: Birincisi kütüphane ve yemekhane gibi ortak alanlara gitmeden doluluğu bilememek. İkincisi ve en kronik olanı: **'Hayalet Masa İşgali'**. Öğrenci eşyasını bırakıp saatlerce gelmiyor; başka öğrenci eşyaya dokunamadığı için masa kilitleniyor, görevliler ise yüzlerce masada hangisinin ne kadar süredir boş olduğunu manuel takip edemiyor."
@@ -42,7 +42,7 @@
 ---
 
 ## Bölüm 3: Kapanış — Slayt 6 (2:45 – 3:00 · 15 sn)
-> "4. Projeniz ne değer yaratıyor? Sıfır ek kamera maliyetiyle mevcut kampüs CCTV'sine bağlanıyor, öğrenciye zaman kazandırıyor ve **`ZoneConfig`** modüler mimarimiz sayesinde yalnızca bir konfigürasyonla **Yemekhane** (10 dk tepsi/temizlik uyarısı), **Kantin** ve **Çalışma Salonlarına** ölçeklenebiliyor. Teşekkürler, sorularınızı almaya hazırız!"
+> "4. Projeniz ne değer yaratıyor? **Yerel yapay zekâ modelleri ve mevcut kampüs kameralarıyla tamamen 0 maliyetli** bir sistem sunuyor, öğrenciye zaman kazandırıyor ve **`ZoneConfig`** modüler mimarimiz sayesinde yalnızca bir konfigürasyonla **Yemekhane** (10 dk tepsi/temizlik uyarısı), **Kantin** ve **Çalışma Salonlarına** ölçeklenebiliyor. Teşekkürler, sorularınızı almaya hazırız!"
 
 ---
 

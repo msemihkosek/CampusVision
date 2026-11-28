@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KampüsVision — AI for Campus Hackathon Sunumu (3 Dk)</title>
+  <title>KampüsVision — AI for Campus Hackathon</title>
   <style>
     :root {
       --bg: #070b14;
@@ -264,24 +264,24 @@
 
   <main class="stage">
     <!-- SLIDE 1: HOOK & COVER (0:00 - 0:15) -->
-    <section class="slide active" data-duration="15" data-note="Merhaba! Biz KampüsVision ekibiyiz. Sınav haftasında kütüphanede yer ararken sadece üzerinde çanta ve kitap bırakılmış, saatlerdir kimsenin oturmadığı masalar yüzünden hepimiz zaman kaybettik. Biz bu soruna yapay zekâ ile kalıcı bir çözüm ürettik.">
+    <section class="slide active" data-duration="15" data-note="Merhaba! Biz KampüsVision ekibiyiz. Sınav haftasında kütüphanede yer ararken sadece üzerinde çanta ve kitap bırakılmış, saatlerdir kimsenin oturmadığı masalar yüzünden hepimiz zaman kaybettik. Biz bu soruna yerel yapay zekâ modelleri ve mevcut kameralarla 0 maliyetli, kalıcı bir çözüm ürettik.">
       <div class="slide-inner">
-        <div class="eyebrow anim d1">AI for Campus Hackathon · 3 Dakikalık Sunum</div>
+        <div class="eyebrow anim d1">AI for Campus Hackathon</div>
         <h1 class="anim d2">
           <span class="grad">KampüsVision</span><br />
           Akıllı Kütüphane &amp; Kampüs Doluluk Sistemi
         </h1>
         <p class="subtitle anim d3" style="margin-top: 18px;">
-          Mevcut kampüs kameralarını <strong>Multimodal Yapay Zekâ</strong> ile akıllandırarak anlık masa doluluğunu takip eden ve <strong>"eşya bırakıp gitme (hayalet masa)"</strong> sorununu çözen gerçek zamanlı simülasyon platformu.
+          Mevcut kampüs kameralarını <strong>Yapay Zekâ Görüntü İşleme</strong> ile akıllandırarak anlık masa doluluğunu takip eden, <strong>yerel modellerle 0 maliyetle</strong> çalışan ve <strong>"eşya bırakıp gitme (hayalet masa)"</strong> sorununu çözen gerçek zamanlı sistem.
         </p>
         <div class="stats-row anim d4">
           <div class="stat-pill">
-            <div class="stat-val">0 ₺</div>
-            <div class="stat-lbl">Ek Kamera Maliyeti (Mevcut CCTV)</div>
+            <div class="stat-val">0 ₺ Maliyet</div>
+            <div class="stat-lbl">Yerel AI Modelleri + Mevcut CCTV</div>
           </div>
           <div class="stat-pill">
-            <div class="stat-val">Gemini 3.5</div>
-            <div class="stat-lbl">Flash-Lite Vision + 0–1000 Box</div>
+            <div class="stat-val">Gemini 3.5 + YOLO</div>
+            <div class="stat-lbl">Hibrit &amp; Yerel Çalışabilir Vision</div>
           </div>
           <div class="stat-pill">
             <div class="stat-val">%100 KVKK</div>
@@ -359,8 +359,8 @@
                 <p class="card-body" style="font-size:14px;">Sadece görüntü değişince API çağrılır; aynı kare SHA-256 önbellekten <strong>0 API maliyetiyle</strong> &lt;2ms'de döner.</p>
               </div>
               <div class="card anim d4" style="padding:15px 18px;">
-                <div class="card-title" style="font-size:16px;">3. Adapter Pattern Fallback &amp; KVKK</div>
-                <p class="card-body" style="font-size:14px;">Kota/internet kesintisinde otomatik <strong>Cache-Only / YOLOv8n</strong> geçişi. Yüz tanıma ve görüntü kaydı kesinlikle yok.</p>
+                <div class="card-title" style="font-size:16px;">3. Yerel Modellerle 0 Maliyetli Mimari &amp; KVKK</div>
+                <p class="card-body" style="font-size:14px;">Adapter Pattern sayesinde kampüs sunucusunda <strong>yerel modellerle (YOLOv8n / Local Vision)</strong> tamamen <strong>0 API maliyetiyle</strong> ve internetsiz çalışır. Yüz tanıma ve görüntü kaydı yok.</p>
               </div>
             </div>
           </div>
@@ -433,7 +433,7 @@
           </div>
           <div class="card anim d3">
             <div class="card-title">🏛️ Üniversite Yönetimi İçin</div>
-            <p class="card-body"><strong>0 ek donanım maliyeti</strong> (mevcut CCTV'lere tak-çalıştır), KVKK uyumlu anonim analiz ve SQLite destekli görevli performans/müdahale kaydı.</p>
+            <p class="card-body"><strong>Yerel modeller + mevcut CCTV ile 0 maliyetli sistem</strong>; dışa bağımlı API veya ek donanım ücreti olmadan KVKK uyumlu anonim analiz ve SQLite görevli kaydı.</p>
           </div>
           <div class="card anim d4" style="border-color: rgba(56, 189, 248, 0.4);">
             <div class="card-title">🧩 Modüler Genişleme (ZoneConfig)</div>
