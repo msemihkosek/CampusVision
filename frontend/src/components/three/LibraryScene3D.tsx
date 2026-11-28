@@ -179,7 +179,7 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
       for (let i = 0; i < 12; i++) {
         const tableId = `LIB-${String(i + 1).padStart(2, "0")}`;
         const { x, z } = getDeskCoords(i);
-        const desk = buildDeskUnit(tableId, x, z);
+        const desk = buildDeskUnit(tableId, i, x, z);
         scene.add(desk.group);
         desksMap.set(tableId, desk);
       }
@@ -433,9 +433,44 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
         drawDeskLabelCanvas(desk.labelCanvas, t.table_id, statusText, hexStr);
         desk.labelTexture.needsUpdate = true;
 
-        // 2. Show/hide 3D laptop, book, bottle, backpack
+        // 2. Show varied 3D belongings matched to Gemini detected items (so Blue desks never all look identical!)
         const showItems = t.scenario === "occupied" || t.scenario === "items_only";
         desk.belongingsGroup.visible = showItems;
+        if (showItems) {
+          const detected = t.vision.items.map((x) => x.toLowerCase());
+          const hasAny = (keys: string[]) =>
+            detected.some((d) => keys.some((k) => d.includes(k)));
+
+          if (detected.length > 0) {
+            const p = desk.belongingsParts;
+            p.laptop.visible = hasAny(["laptop", "computer", "macbook", "tablet"]);
+            p.books.visible = hasAny(["book", "textbook", "folder"]);
+            p.notebook.visible = hasAny(["notebook", "paper", "notepad", "pen"]);
+            p.bottle.visible = hasAny(["bottle", "water", "thermos"]);
+            p.coffeeCup.visible = hasAny(["cup", "mug", "coffee", "tea"]);
+            p.headphones.visible = hasAny(["headphone", "earphone", "headset"]);
+            p.backpack.visible = hasAny(["backpack", "bag"]);
+            p.pencilCase.visible = hasAny(["pencil", "case", "pouch"]);
+            // Ensure at least 1 visible prop if Gemini returned an uncommon item name
+            const anyVisible = Object.values(p).some((obj) => obj.visible);
+            if (!anyVisible) {
+              p.books.visible = true;
+              p.backpack.visible = true;
+            }
+          } else {
+            // Varied fallback combos per desk index
+            const variant = desk.deskIndex % 4;
+            const p = desk.belongingsParts;
+            p.laptop.visible = variant !== 1;
+            p.books.visible = variant === 1 || variant === 2;
+            p.notebook.visible = variant === 0 || variant === 3;
+            p.bottle.visible = variant === 1 || variant === 3;
+            p.coffeeCup.visible = variant === 0 || variant === 2;
+            p.headphones.visible = variant === 2;
+            p.backpack.visible = variant !== 3;
+            p.pencilCase.visible = variant === 1;
+          }
+        }
         desk.screenMat.emissiveIntensity = t.scenario === "occupied" ? 1.1 : 0.35;
 
         // 3. Sync seated 3D student avatar if changed manually / preset

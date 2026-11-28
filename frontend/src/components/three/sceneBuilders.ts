@@ -1,7 +1,19 @@
 import * as THREE from "three";
 
+export interface DeskBelongingsParts {
+  laptop: THREE.Group;
+  books: THREE.Group;
+  notebook: THREE.Group;
+  bottle: THREE.Mesh;
+  coffeeCup: THREE.Group;
+  headphones: THREE.Group;
+  backpack: THREE.Group;
+  pencilCase: THREE.Mesh;
+}
+
 export interface Desk3DObjects {
   tableId: string;
+  deskIndex: number;
   group: THREE.Group;
   position: THREE.Vector3;
   seatPosition: THREE.Vector3;
@@ -10,6 +22,7 @@ export interface Desk3DObjects {
   haloMat: THREE.MeshBasicMaterial;
   haloMesh: THREE.Mesh;
   belongingsGroup: THREE.Group;
+  belongingsParts: DeskBelongingsParts;
   screenMat: THREE.MeshStandardMaterial;
   labelCanvas: HTMLCanvasElement;
   labelTexture: THREE.CanvasTexture;
@@ -182,7 +195,10 @@ export function drawDeskLabelCanvas(
   ctx.fillText(statusText, canvas.width / 2, 66);
 }
 
-export function buildDeskUnit(tableId: string, x: number, z: number): Desk3DObjects {
+const BAG_COLORS = [0x1e3a8a, 0x166534, 0x7c2d12, 0x374151, 0x581c87, 0x0f766e];
+const LAPTOP_COLORS = [0xcbd5e1, 0x334155, 0x94a3b8, 0x1e293b];
+
+export function buildDeskUnit(tableId: string, deskIndex: number, x: number, z: number): Desk3DObjects {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
 
@@ -258,17 +274,21 @@ export function buildDeskUnit(tableId: string, x: number, z: number): Desk3DObje
   chairBase.position.set(0, 0.03, 0.72);
   group.add(chairBase);
 
-  // Belongings Group (Laptop + Textbook + Notebook + Water Bottle + Backpack)
+  // Belongings Group (Individually toggleable & color-varied per desk!)
   const belongingsGroup = new THREE.Group();
 
-  // Laptop base
-  const laptopMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.75, roughness: 0.25 });
+  // 1. Laptop (color varies per desk)
+  const laptop = new THREE.Group();
+  const laptopMat = new THREE.MeshStandardMaterial({
+    color: LAPTOP_COLORS[deskIndex % LAPTOP_COLORS.length],
+    metalness: 0.75,
+    roughness: 0.25,
+  });
   const laptopBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.025, 0.32), laptopMat);
   laptopBase.position.set(-0.08, 0.815, 0.02);
   laptopBase.castShadow = true;
-  belongingsGroup.add(laptopBase);
+  laptop.add(laptopBase);
 
-  // Laptop lid + glowing screen
   const lidGroup = new THREE.Group();
   lidGroup.position.set(-0.08, 0.825, -0.14);
   lidGroup.rotation.x = -0.22;
@@ -284,52 +304,134 @@ export function buildDeskUnit(tableId: string, x: number, z: number): Desk3DObje
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.41, 0.26), screenMat);
   screen.position.set(0, 0.155, 0.012);
   lidGroup.add(screen);
-  belongingsGroup.add(lidGroup);
+  laptop.add(lidGroup);
+  belongingsGroup.add(laptop);
 
-  // Open textbook / notebook on right side of desk
-  const bookCover = new THREE.Mesh(
-    new THREE.BoxGeometry(0.36, 0.035, 0.26),
-    new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 })
+  // 2. Stacked Textbooks (varied colors per desk)
+  const books = new THREE.Group();
+  const book1Color = BOOK_COLORS[deskIndex % BOOK_COLORS.length];
+  const book2Color = BOOK_COLORS[(deskIndex + 3) % BOOK_COLORS.length];
+  const book1 = new THREE.Mesh(
+    new THREE.BoxGeometry(0.36, 0.05, 0.26),
+    new THREE.MeshStandardMaterial({ color: book1Color, roughness: 0.65 })
   );
-  bookCover.position.set(0.46, 0.82, 0.06);
-  bookCover.rotation.y = -0.18;
-  bookCover.castShadow = true;
-  belongingsGroup.add(bookCover);
+  book1.position.set(0.48, 0.825, -0.06);
+  book1.rotation.y = -0.15;
+  book1.castShadow = true;
+  books.add(book1);
 
-  const pages = new THREE.Mesh(
-    new THREE.BoxGeometry(0.33, 0.02, 0.23),
+  const book2 = new THREE.Mesh(
+    new THREE.BoxGeometry(0.32, 0.045, 0.23),
+    new THREE.MeshStandardMaterial({ color: book2Color, roughness: 0.65 })
+  );
+  book2.position.set(0.46, 0.87, -0.05);
+  book2.rotation.y = 0.12;
+  book2.castShadow = true;
+  books.add(book2);
+  belongingsGroup.add(books);
+
+  // 3. Open Spiral Notebook
+  const notebook = new THREE.Group();
+  const nbCover = new THREE.Mesh(
+    new THREE.BoxGeometry(0.32, 0.02, 0.24),
     new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 })
   );
-  pages.position.set(0.46, 0.842, 0.06);
-  pages.rotation.y = -0.18;
-  belongingsGroup.add(pages);
+  nbCover.position.set(-0.56, 0.815, 0.12);
+  nbCover.rotation.y = 0.2;
+  nbCover.castShadow = true;
+  notebook.add(nbCover);
+  const pen = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.012, 0.012, 0.22, 8),
+    new THREE.MeshStandardMaterial({ color: 0x0f172a })
+  );
+  pen.rotation.z = Math.PI / 2;
+  pen.rotation.y = 0.4;
+  pen.position.set(-0.52, 0.835, 0.12);
+  notebook.add(pen);
+  belongingsGroup.add(notebook);
 
-  // Water bottle
+  // 4. Water Bottle
   const bottle = new THREE.Mesh(
     new THREE.CylinderGeometry(0.045, 0.045, 0.22, 12),
-    new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.2, metalness: 0.2 })
+    new THREE.MeshStandardMaterial({
+      color: deskIndex % 2 === 0 ? 0x06b6d4 : 0x10b981,
+      roughness: 0.2,
+      metalness: 0.25,
+    })
   );
-  bottle.position.set(-0.66, 0.91, -0.15);
+  bottle.position.set(-0.68, 0.91, -0.2);
+  bottle.castShadow = true;
   belongingsGroup.add(bottle);
 
-  // Backpack resting beside the chair
-  const bagMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.85 });
+  // 5. Coffee Mug / Thermos
+  const coffeeCup = new THREE.Group();
+  const mug = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.05, 0.042, 0.13, 12),
+    new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 })
+  );
+  mug.position.set(0.68, 0.865, 0.24);
+  mug.castShadow = true;
+  coffeeCup.add(mug);
+  belongingsGroup.add(coffeeCup);
+
+  // 6. Over-Ear Headphones resting on desk
+  const headphones = new THREE.Group();
+  const hpMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.4 });
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.02, 8, 16, Math.PI), hpMat);
+  band.rotation.x = Math.PI / 2;
+  band.position.set(0.22, 0.82, 0.28);
+  headphones.add(band);
+  const earL = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 10), hpMat);
+  earL.position.set(0.11, 0.825, 0.28);
+  headphones.add(earL);
+  const earR = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 10), hpMat);
+  earR.position.set(0.33, 0.825, 0.28);
+  headphones.add(earR);
+  belongingsGroup.add(headphones);
+
+  // 7. Pencil Case
+  const pencilCase = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.055, 0.09),
+    new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.7 })
+  );
+  pencilCase.position.set(-0.22, 0.83, 0.32);
+  pencilCase.rotation.y = -0.1;
+  pencilCase.castShadow = true;
+  belongingsGroup.add(pencilCase);
+
+  // 8. Backpack (color & side varies per desk)
+  const backpack = new THREE.Group();
+  const bagColor = BAG_COLORS[deskIndex % BAG_COLORS.length];
+  const bagSide = deskIndex % 2 === 0 ? 0.56 : -0.56;
+  const bagMat = new THREE.MeshStandardMaterial({ color: bagColor, roughness: 0.85 });
   const bagBody = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.22), bagMat);
-  bagBody.position.set(0.56, 0.22, 0.72);
-  bagBody.rotation.y = 0.25;
+  bagBody.position.set(bagSide, 0.22, 0.72);
+  bagBody.rotation.y = deskIndex % 2 === 0 ? 0.25 : -0.25;
   bagBody.castShadow = true;
-  belongingsGroup.add(bagBody);
+  backpack.add(bagBody);
 
   const bagPocket = new THREE.Mesh(
     new THREE.BoxGeometry(0.26, 0.18, 0.06),
-    new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.8 })
+    new THREE.MeshStandardMaterial({ color: bagColor, roughness: 0.7 })
   );
-  bagPocket.position.set(0.58, 0.16, 0.84);
-  bagPocket.rotation.y = 0.25;
-  belongingsGroup.add(bagPocket);
+  bagPocket.position.set(bagSide, 0.16, 0.84);
+  bagPocket.rotation.y = deskIndex % 2 === 0 ? 0.25 : -0.25;
+  backpack.add(bagPocket);
+  belongingsGroup.add(backpack);
 
   belongingsGroup.visible = false;
   group.add(belongingsGroup);
+
+  const belongingsParts: DeskBelongingsParts = {
+    laptop,
+    books,
+    notebook,
+    bottle,
+    coffeeCup,
+    headphones,
+    backpack,
+    pencilCase,
+  };
 
   // Floating 3D label sprite
   const labelCanvas = document.createElement("canvas");
@@ -359,6 +461,7 @@ export function buildDeskUnit(tableId: string, x: number, z: number): Desk3DObje
 
   return {
     tableId,
+    deskIndex,
     group,
     position,
     seatPosition,
@@ -367,6 +470,7 @@ export function buildDeskUnit(tableId: string, x: number, z: number): Desk3DObje
     haloMat,
     haloMesh,
     belongingsGroup,
+    belongingsParts,
     screenMat,
     labelCanvas,
     labelTexture,

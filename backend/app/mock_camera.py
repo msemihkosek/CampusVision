@@ -18,6 +18,7 @@ class MockCameraManager:
     def __init__(self, datasets_dir: Path):
         self.datasets_dir = datasets_dir
         self._hash_cache: Dict[Path, str] = {}
+        self._scenario_cursor: Dict[Tuple[str, ScenarioType], int] = {}
 
     def list_frames(self, zone: str, scenario: ScenarioType) -> List[Path]:
         folder = self.datasets_dir / zone / scenario
@@ -28,7 +29,9 @@ class MockCameraManager:
 
     def get_frame_for_table(self, zone: str, table_index: int, scenario: ScenarioType) -> Tuple[Path, str, str]:
         """
-        Deterministically pick a frame for a given table index and scenario.
+        Pick a varied frame for a given table and scenario using round-robin rotation
+        so consecutive tables entering the same state (especially Blue/items_only)
+        always showcase different belongings and angles.
         Returns (file_path, web_url, sha256_hash).
         """
         frames = self.list_frames(zone, scenario)
@@ -37,7 +40,11 @@ class MockCameraManager:
                 f"Görsel bulunamadı: {self.datasets_dir / zone / scenario}. "
                 "Lütfen prepare_dataset.py çalıştırın veya görsel ekleyin."
             )
-        chosen = frames[table_index % len(frames)]
+        key = (zone, scenario)
+        cursor = self._scenario_cursor.get(key, 0)
+        chosen = frames[cursor % len(frames)]
+        self._scenario_cursor[key] = cursor + 1
+
         sha = self._hash_cache.get(chosen)
         if sha is None:
             sha = compute_sha256(chosen)
