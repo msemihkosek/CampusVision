@@ -65,8 +65,14 @@ export default function App() {
     }
   };
 
+  const handleSelectTable = useCallback((tableId: string) => {
+    setSelectedTableId(tableId);
+    setLiveScan(null);
+  }, []);
+
   const handleScenarioChange = useCallback((tableId: string, scenario: ScenarioType) => {
     setSelectedTableId(tableId);
+    setLiveScan(null);
     void api.setScenario(tableId, scenario).catch((err) => {
       setErrorMsg(err instanceof Error ? err.message : "Senaryo güncellenemedi");
     });
@@ -97,13 +103,6 @@ export default function App() {
       setAnalyzing3D(false);
     }
   }, []);
-
-  const handleTrigger3DScan = () => {
-    const b64 = scene3DRef.current?.captureCurrentFrame();
-    if (b64) {
-      void handleAnalyzeLive3D(b64);
-    }
-  };
 
   const handleStaffAction = (tableId: string) => {
     void runAction(() => api.staffAction(tableId));
@@ -179,7 +178,7 @@ export default function App() {
                   selectedTableId={selectedTable?.table_id ?? "LIB-04"}
                   limitMinutes={libraryStats.unattended_limit_minutes}
                   simRunning={!snapshot.clock.paused}
-                  onSelectTable={setSelectedTableId}
+                  onSelectTable={handleSelectTable}
                   onAutonomousScenarioChange={handleAutonomousScenarioChange}
                   onAnalyzeLive3D={handleAnalyzeLive3D}
                   analyzing3D={analyzing3D}
@@ -190,7 +189,7 @@ export default function App() {
                   tables={libraryTables}
                   limitMinutes={libraryStats.unattended_limit_minutes}
                   selectedTableId={selectedTable?.table_id ?? null}
-                  onSelectTable={setSelectedTableId}
+                  onSelectTable={handleSelectTable}
                   onScenarioChange={handleScenarioChange}
                 />
               </div>
@@ -202,8 +201,7 @@ export default function App() {
                   limitMinutes={libraryStats.unattended_limit_minutes}
                   busy={busy}
                   liveScan={liveScan}
-                  analyzing3D={analyzing3D}
-                  onTrigger3DScan={handleTrigger3DScan}
+                  onClearLiveScan={() => setLiveScan(null)}
                   onStaffAction={handleStaffAction}
                   onScenarioChange={handleScenarioChange}
                 />
