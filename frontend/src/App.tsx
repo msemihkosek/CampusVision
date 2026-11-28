@@ -1,9 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
-import { CameraMonitor } from "./components/CameraMonitor";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CameraMonitor, type Live3DScanState } from "./components/CameraMonitor";
 import { ControlBar } from "./components/ControlBar";
 import { HeaderBar } from "./components/HeaderBar";
 import { StaffLogsPanel } from "./components/StaffLogsPanel";
 import { TableGrid } from "./components/TableGrid";
+import {
+  LibraryScene3D,
+  type LibraryScene3DHandle,
+} from "./components/three/LibraryScene3D";
 import { api, createSimulationWebSocket } from "./services/api";
 import type {
   AIMode,
@@ -17,7 +21,10 @@ export default function App() {
   const [wsConnected, setWsConnected] = useState(false);
   const [selectedTableId, setSelectedTableId] = useState<string>("LIB-04");
   const [busy, setBusy] = useState(false);
+  const [analyzing3D, setAnalyzing3D] = useState(false);
+  const [liveScan, setLiveScan] = useState<Live3DScanState | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const scene3DRef = useRef<LibraryScene3DHandle | null>(null);
 
   useEffect(() => {
     api
@@ -58,9 +65,44 @@ export default function App() {
     }
   };
 
-  const handleScenarioChange = (tableId: string, scenario: ScenarioType) => {
+  const handleScenarioChange = useCallback((tableId: string, scenario: ScenarioType) => {
     setSelectedTableId(tableId);
-    void runAction(() => api.setScenario(tableId, scenario));
+    void api.setScenario(tableId, scenario).catch((err) => {
+      setErrorMsg(err instanceof Error ? err.message : "Senaryo güncellenemedi");
+    });
+  }, []);
+
+  const handleAutonomousScenarioChange = useCallback(
+    (tableId: string, scenario: ScenarioType) => {
+      void api.setScenario(tableId, scenario).catch(() => {
+        // silent background sync
+      });
+    },
+    []
+  );
+
+  const handleAnalyzeLive3D = useCallback(async (base64Jpeg: string) => {
+    setAnalyzing3D(true);
+    setErrorMsg(null);
+    try {
+      const res = await api.analyzeLiveFrame(base64Jpeg, "library");
+      setLiveScan({
+        imageDataUrl: base64Jpeg,
+        vision: res.vision,
+        imageSha256: res.image_sha256,
+      });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "3D Gemini analizi başarısız");
+    } finally {
+      setAnalyzing3D(false);
+    }
+  }, []);
+
+  const handleTrigger3DScan = () => {
+    const b64 = scene3DRef.current?.captureCurrentFrame();
+    if (b64) {
+      void handleAnalyzeLive3D(b64);
+    }
   };
 
   const handleStaffAction = (tableId: string) => {
@@ -102,7 +144,7 @@ export default function App() {
         visionStatus={snapshot?.vision_status}
       />
 
-      <main className="max-w-[1600px] w-full mx-auto px-4 py-4 space-y-4 flex-1">
+      <main className="max-w-[1640px] w-full mx-auto px-4 py-4 space-y-4 flex-1">
         {errorMsg && (
           <div className="px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs">
             ⚠️ {errorMsg}
@@ -128,9 +170,22 @@ export default function App() {
               onPreset={handlePreset}
             />
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-              {/* Left Panel: 12-Table 3x4 Grid */}
-              <div className="lg:col-span-7">
+            {/* Main Hero Row: Interactive 3D Three.js Library + Right Monitor & Staff Logs */}
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+              <div className="xl:col-span-8 space-y-4">
+                <LibraryScene3D
+                  ref={scene3DRef}
+                  tables={libraryTables}
+                  selectedTableId={selectedTable?.table_id ?? "LIB-04"}
+                  limitMinutes={libraryStats.unattended_limit_minutes}
+                  simRunning={!snapshot.clock.paused}
+                  onSelectTable={setSelectedTableId}
+                  onAutonomousScenarioChange={handleAutonomousScenarioChange}
+                  onAnalyzeLive3D={handleAnalyzeLive3D}
+                  analyzing3D={analyzing3D}
+                />
+
+                {/* Interactive 12-Table Quick Status & Override Grid */}
                 <TableGrid
                   tables={libraryTables}
                   limitMinutes={libraryStats.unattended_limit_minutes}
@@ -140,14 +195,17 @@ export default function App() {
                 />
               </div>
 
-              {/* Right Panel: Mock Camera Monitor + Staff Logs */}
-              <div className="lg:col-span-5 space-y-4">
+              <div className="xl:col-span-4 space-y-4">
                 <CameraMonitor
                   table={selectedTable}
                   actionButtonLabel={libraryStats.action_button_label}
                   limitMinutes={libraryStats.unattended_limit_minutes}
                   busy={busy}
+                  liveScan={liveScan}
+                  analyzing3D={analyzing3D}
+                  onTrigger3DScan={handleTrigger3DScan}
                   onStaffAction={handleStaffAction}
+                  onScenarioChange={handleScenarioChange}
                 />
                 <StaffLogsPanel logs={snapshot.recent_logs} />
               </div>

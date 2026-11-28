@@ -65,6 +65,15 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ preset }),
     }),
+
+  analyzeLiveFrame: (imageBase64: string, zone = "library") =>
+    requestJson<{ vision: import("../types/simulation").VisionResult; image_sha256: string }>(
+      "/api/vision/analyze-frame",
+      {
+        method: "POST",
+        body: JSON.stringify({ image_base64: imageBase64, zone }),
+      }
+    ),
 };
 
 export function createSimulationWebSocket(

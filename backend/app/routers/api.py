@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import base64
+import hashlib
+import tempfile
+from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel
 
 from app.models import (
     ClockAdvanceRequest,
@@ -12,6 +17,31 @@ from app.models import (
 )
 
 router = APIRouter(prefix="/api", tags=["simulation"])
+
+
+class LiveFrameAnalyzeRequest(BaseModel):
+    image_base64: str
+    zone: str = "library"
+
+
+@router.post("/vision/analyze-frame")
+async def analyze_live_canvas_frame(body: LiveFrameAnalyzeRequest, request: Request):
+    """Analyze a live JPEG/PNG frame captured from the Three.js 3D CCTV camera via Gemini."""
+    vision_service = request.app.state.vision_service
+    raw_b64 = body.image_base64.split(",")[-1]
+    try:
+        img_bytes = base64.b64decode(raw_b64)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Geçersiz base64 görüntü") from exc
+
+    sha = hashlib.sha256(img_bytes).hexdigest()
+    tmp_dir = Path(tempfile.gettempdir()) / "kampus_live_frames"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    tmp_path = tmp_dir / f"{sha[:16]}.jpg"
+    tmp_path.write_bytes(img_bytes)
+
+    result = await vision_service.analyze_frame(tmp_path, body.zone, sha256=sha)
+    return {"vision": result, "image_sha256": sha}
 
 
 @router.get("/health")
