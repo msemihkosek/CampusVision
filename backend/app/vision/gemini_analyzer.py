@@ -81,11 +81,13 @@ class GeminiVisionAnalyzer(VisionAnalyzer):
                 clamped = [max(0, min(1000, int(v))) for v in det.box_2d]
                 boxes.append(DetectionBox(label=det.label, box_2d=clamped))
 
-        clean_items = [
-            item.strip().lower()
-            for item in parsed.items
-            if item.strip().lower() not in {"table", "desk", "chair", "none", "empty"}
-        ]
+        clean_items = list(
+            dict.fromkeys(
+                item.strip().lower()
+                for item in parsed.items
+                if item.strip().lower() not in {"table", "desk", "chair", "none", "empty"}
+            )
+        )
 
         return VisionResult(
             person_detected=bool(parsed.person_detected),
