@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, List } from "lucide-react";
+import {
+  AdminAlertToasts,
+  playAlertChime,
+  type StaffToastAlert,
+} from "./components/AdminAlertToasts";
 import { ApiKeyModal } from "./components/ApiKeyModal";
 import { BankistInfoSection } from "./components/BankistInfoSection";
 import { CameraMonitor, type Live3DScanState } from "./components/CameraMonitor";
@@ -18,6 +23,7 @@ import type {
   DemoPreset,
   ScenarioType,
   SimulationSnapshot,
+  TableStatus,
 } from "./types/simulation";
 
 export default function App() {
@@ -29,32 +35,79 @@ export default function App() {
   const [selectedTableId, setSelectedTableId] = useState<string>("LIB-04");
   const [routeTargetTableId, setRouteTargetTableId] = useState<string | null>(null);
   const [apiModalOpen, setApiModalOpen] = useState(false);
+  const [toasts, setToasts] = useState<StaffToastAlert[]>([]);
+  const [soundEnabled, setSoundEnabled] = useState(true);
   const [busy, setBusy] = useState(false);
   const [analyzing3D, setAnalyzing3D] = useState(false);
   const [liveScan, setLiveScan] = useState<Live3DScanState | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
   const scene3DRef = useRef<LibraryScene3DHandle | null>(null);
+  const prevStatusesRef = useRef<Record<string, TableStatus> | null>(null);
+  const roleRef = useRef<UserRoleView>(role);
+  const soundRef = useRef<boolean>(soundEnabled);
+
+  useEffect(() => {
+    roleRef.current = role;
+  }, [role]);
+
+  useEffect(() => {
+    soundRef.current = soundEnabled;
+  }, [soundEnabled]);
+
+  const processSnapshot = useCallback((data: SimulationSnapshot) => {
+    const nextMap: Record<string, TableStatus> = {};
+    for (const t of data.tables) {
+      nextMap[t.table_id] = t.status;
+    }
+
+    // Detect newly transitioned BLUE tables and notify staff
+    const prevMap = prevStatusesRef.current;
+    if (prevMap !== null) {
+      const newlyBlue = data.tables.filter(
+        (t) => t.status === "BLUE" && prevMap[t.table_id] !== "BLUE"
+      );
+      if (newlyBlue.length > 0) {
+        if (soundRef.current && roleRef.current === "admin") {
+          playAlertChime();
+        }
+        const newToasts: StaffToastAlert[] = newlyBlue.map((t) => ({
+          id: `${t.table_id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          tableId: t.table_id,
+          label: t.label,
+          unattendedMinutes: t.unattended_minutes,
+          items: t.vision.items,
+          simTime: data.clock.formatted_time,
+        }));
+        setToasts((prev) => [...newToasts, ...prev].slice(0, 4));
+      }
+    }
+    prevStatusesRef.current = nextMap;
+    setSnapshot(data);
+    setErrorMsg(null);
+  }, []);
 
   useEffect(() => {
     api
       .getState()
-      .then((data) => setSnapshot(data))
+      .then((data) => processSnapshot(data))
       .catch((err) => setErrorMsg(`Backend bağlantı hatası: ${err.message}`));
 
     const cleanup = createSimulationWebSocket(
-      (data) => {
-        setSnapshot(data);
-        setErrorMsg(null);
-      },
+      (data) => processSnapshot(data),
       (connected) => setWsConnected(connected)
     );
     return cleanup;
-  }, []);
+  }, [processSnapshot]);
 
   const libraryStats = snapshot?.zones["library"];
   const libraryTables = useMemo(
     () => (snapshot?.tables ?? []).filter((t) => t.zone === "library"),
     [snapshot]
+  );
+  const blueTables = useMemo(
+    () => libraryTables.filter((t) => t.status === "BLUE"),
+    [libraryTables]
   );
   const selectedTable = useMemo(
     () =>
@@ -80,6 +133,7 @@ export default function App() {
   }, []);
 
   const handleShowRoute = useCallback((tableId: string) => {
+    setRole("admin");
     setSelectedTableId(tableId);
     setRouteTargetTableId(tableId);
     setAdminTab("live");
@@ -124,6 +178,7 @@ export default function App() {
     if (routeTargetTableId === tableId) {
       setRouteTargetTableId(null);
     }
+    setToasts((prev) => prev.filter((t) => t.tableId !== tableId));
     void runAction(() => api.staffAction(tableId));
   };
 
@@ -152,12 +207,13 @@ export default function App() {
 
   const handlePreset = (preset: DemoPreset) => {
     setRouteTargetTableId(null);
+    setToasts([]);
     void runAction(() => api.applyPreset(preset));
   };
 
   const handleSaveApiKey = async (apiKey: string, model: string) => {
     const updated = await api.setVisionApiKey(apiKey, model);
-    setSnapshot(updated);
+    processSnapshot(updated);
   };
 
   return (
@@ -167,7 +223,11 @@ export default function App() {
         onRoleChange={setRole}
         wsConnected={wsConnected}
         visionStatus={snapshot?.vision_status}
+        blueTables={blueTables}
+        soundEnabled={soundEnabled}
+        onToggleSound={() => setSoundEnabled((v) => !v)}
         onOpenApiModal={() => setApiModalOpen(true)}
+        onShowAlertRoute={handleShowRoute}
       />
 
       <ApiKeyModal
@@ -176,6 +236,17 @@ export default function App() {
         onClose={() => setApiModalOpen(false)}
         onSaveKey={handleSaveApiKey}
       />
+
+      {/* Staff Live Blue Alert Toasts (shown ONLY in Admin Panel) */}
+      {role === "admin" && (
+        <AdminAlertToasts
+          toasts={toasts}
+          soundEnabled={soundEnabled}
+          onToggleSound={() => setSoundEnabled((v) => !v)}
+          onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+          onShowRoute={handleShowRoute}
+        />
+      )}
 
       <main className="flex-1 w-full">
         {errorMsg && (
@@ -197,6 +268,10 @@ export default function App() {
             stats={libraryStats}
             tables={libraryTables}
             clock={snapshot.clock}
+            busy={busy}
+            onTogglePause={handleTogglePause}
+            onSpeedChange={handleSpeedChange}
+            onAdvance={handleAdvance}
           />
         ) : (
           <div className="max-w-[1680px] mx-auto px-6 xl:px-10 py-6 space-y-6">

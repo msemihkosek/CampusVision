@@ -1,5 +1,18 @@
 import { useMemo, useState } from "react";
-import { CheckCircle2, LayoutGrid, Lock, Map, MapPin, Plug, VolumeX } from "lucide-react";
+import {
+  CheckCircle2,
+  Clock,
+  FastForward,
+  Gauge,
+  LayoutGrid,
+  Lock,
+  Map,
+  MapPin,
+  Pause,
+  Play,
+  Plug,
+  VolumeX,
+} from "lucide-react";
 import type { ClockState, TableState, ZoneStats } from "../types/simulation";
 import { StudentFloorPlan } from "./StudentFloorPlan";
 
@@ -7,9 +20,23 @@ interface StudentViewProps {
   stats: ZoneStats;
   tables: TableState[];
   clock: ClockState;
+  busy: boolean;
+  onTogglePause: () => void;
+  onSpeedChange: (minsPerSec: number) => void;
+  onAdvance: (minutes: number) => void;
 }
 
-export function StudentView({ stats, tables, clock }: StudentViewProps) {
+const SPEED_OPTIONS = [1, 5, 10, 30] as const;
+
+export function StudentView({
+  stats,
+  tables,
+  clock,
+  busy,
+  onTogglePause,
+  onSpeedChange,
+  onAdvance,
+}: StudentViewProps) {
   const [viewMode, setViewMode] = useState<"map" | "cards">("map");
   const [filterMode, setFilterMode] = useState<"all" | "available">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -35,7 +62,7 @@ export function StudentView({ stats, tables, clock }: StudentViewProps) {
   const isAvailable = (t: TableState) => t.status === "GREEN";
 
   return (
-    <div className="max-w-[1680px] mx-auto px-6 xl:px-10 py-7 space-y-7">
+    <div className="max-w-[1680px] mx-auto px-6 xl:px-10 py-6 space-y-6">
       {/* Bankist "Balance" Hero Summary */}
       <section className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-[#e2e2e2]">
         <div>
@@ -60,6 +87,76 @@ export function StudentView({ stats, tables, clock }: StudentViewProps) {
           <div className="text-4xl sm:text-5xl font-semibold text-[#177f2f] tracking-tight mt-0.5">
             {availableCount}{" "}
             <span className="text-xl font-normal text-[#888888]">/ {totalCount}</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Compact Bankist Simulation & Time Speed Strip for Student Testing */}
+      <section className="bankist-card px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onTogglePause}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold shadow-xs transition cursor-pointer ${
+              clock.paused
+                ? "bankist-gradient-green text-white hover:opacity-95"
+                : "bankist-gradient-red text-white hover:opacity-95"
+            }`}
+          >
+            {clock.paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+            {clock.paused ? "Simülasyonu Başlat" : "Duraklat"}
+          </button>
+
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f3f3f3] text-xs font-mono font-semibold text-[#333333]">
+            <Clock className="w-3.5 h-3.5 text-[#2bb74c]" />
+            {clock.formatted_time}
+          </div>
+
+          <span className="text-xs text-[#777777] hidden md:inline">
+            {clock.paused
+              ? "Başlat'a basarak gün içi doluluk değişimini canlı izleyebilirsiniz."
+              : "Öğrenciler kütüphaneye girip çıkıyor..."}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Speed Selector: 1x, 5x, 10x, 30x */}
+          <div className="inline-flex items-center gap-1 bg-[#f3f3f3] p-1 rounded-full border border-[#e5e5e5]">
+            <span className="inline-flex items-center gap-1 px-2 text-[11px] font-medium text-[#666666]">
+              <Gauge className="w-3.5 h-3.5 text-[#2bb74c]" />
+              Hız:
+            </span>
+            {SPEED_OPTIONS.map((spd) => (
+              <button
+                key={spd}
+                type="button"
+                disabled={busy}
+                onClick={() => onSpeedChange(spd)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold transition cursor-pointer ${
+                  clock.minutes_per_second === spd
+                    ? "bg-[#333333] text-white shadow-xs"
+                    : "text-[#555555] hover:text-[#222222]"
+                }`}
+              >
+                {spd}x
+              </button>
+            ))}
+          </div>
+
+          {/* Quick Forward Steps */}
+          <div className="inline-flex items-center gap-1.5">
+            {[15, 60].map((m) => (
+              <button
+                key={m}
+                type="button"
+                disabled={busy}
+                onClick={() => onAdvance(m)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#fff8dc] hover:bg-[#ffefad] border border-[#f5d042] text-[#5c4500] text-xs font-semibold transition cursor-pointer"
+              >
+                <FastForward className="w-3 h-3" />+{m} dk
+              </button>
+            ))}
           </div>
         </div>
       </section>

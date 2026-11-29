@@ -312,9 +312,10 @@ export function CameraMonitor({
             onChange={(e) => onSpeedChange(Number(e.target.value))}
             className="bg-white/80 rounded-full px-2.5 py-1 text-[11px] font-mono font-semibold text-[#333333] focus:outline-none"
           >
-            <option value={1}>1sn = 1dk</option>
-            <option value={5}>1sn = 5dk</option>
-            <option value={10}>1sn = 10dk</option>
+            <option value={1}>1x (1dk/sn)</option>
+            <option value={5}>5x (5dk/sn)</option>
+            <option value={10}>10x (10dk/sn)</option>
+            <option value={30}>30x (30dk/sn)</option>
           </select>
         </div>
 

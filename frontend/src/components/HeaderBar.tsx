@@ -1,5 +1,14 @@
-import { GraduationCap, KeyRound, Shield } from "lucide-react";
-import type { VisionStatusInfo } from "../types/simulation";
+import { useState } from "react";
+import {
+  Bell,
+  GraduationCap,
+  KeyRound,
+  Navigation,
+  Shield,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import type { TableState, VisionStatusInfo } from "../types/simulation";
 
 export type UserRoleView = "student" | "admin";
 
@@ -8,7 +17,11 @@ interface HeaderBarProps {
   onRoleChange: (role: UserRoleView) => void;
   wsConnected: boolean;
   visionStatus: VisionStatusInfo | undefined;
+  blueTables: TableState[];
+  soundEnabled: boolean;
+  onToggleSound: () => void;
   onOpenApiModal: () => void;
+  onShowAlertRoute: (tableId: string) => void;
 }
 
 export function HeaderBar({
@@ -16,9 +29,15 @@ export function HeaderBar({
   onRoleChange,
   wsConnected,
   visionStatus,
+  blueTables,
+  soundEnabled,
+  onToggleSound,
   onOpenApiModal,
+  onShowAlertRoute,
 }: HeaderBarProps) {
+  const [bellOpen, setBellOpen] = useState(false);
   const apiReady = Boolean(visionStatus?.gemini_configured);
+  const blueCount = blueTables.length;
 
   return (
     <header className="bg-[#f3f3f3]/95 backdrop-blur border-b border-[#e2e2e2] sticky top-0 z-30">
@@ -38,7 +57,7 @@ export function HeaderBar({
           </div>
         </div>
 
-        {/* Role Switcher Pill (Student vs Admin Panel) */}
+        {/* Role Switcher Pill (Student vs Admin Panel with live Blue Alert badge) */}
         <div
           className="inline-flex items-center p-1 rounded-full bg-white border border-[#e2e2e2] shadow-xs"
           role="tablist"
@@ -68,11 +87,101 @@ export function HeaderBar({
           >
             <Shield className="w-4 h-4" />
             Yönetim Paneli
+            {blueCount > 0 && (
+              <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#2563eb] text-white text-[11px] font-bold">
+                {blueCount}
+              </span>
+            )}
           </button>
         </div>
 
-        {/* Right Controls: Gemini API Key Button + Live Status */}
-        <div className="flex items-center gap-2.5">
+        {/* Right Controls: Notification Bell (Admin) + API Key + Live Status */}
+        <div className="flex items-center gap-2.5 relative">
+          {/* Staff Notification Bell */}
+          {role === "admin" && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setBellOpen((v) => !v)}
+                className={`relative inline-flex items-center gap-1.5 text-xs font-medium px-3.5 py-2 rounded-full border transition cursor-pointer shadow-xs ${
+                  blueCount > 0
+                    ? "bg-[#eff6ff] text-[#1d4ed8] border-[#93c5fd] hover:bg-[#dbeafe]"
+                    : "bg-white text-[#555555] border-[#dcdcdc] hover:bg-[#fafafa]"
+                }`}
+                title="Mavi Masa Görevli Bildirimleri"
+              >
+                <Bell className={`w-4 h-4 ${blueCount > 0 ? "animate-bounce" : ""}`} />
+                <span className="hidden sm:inline">Bildirimler</span>
+                {blueCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#2563eb] text-white text-[10px] font-bold leading-none">
+                    {blueCount}
+                  </span>
+                )}
+              </button>
+
+              {bellOpen && (
+                <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-[#e5e5e5] p-4 space-y-3 z-50">
+                  <div className="flex items-center justify-between border-b border-[#efefef] pb-2.5">
+                    <span className="text-xs font-semibold text-[#333333]">
+                      Görevli Mavi Uyarı Bildirimleri ({blueCount})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={onToggleSound}
+                      className="inline-flex items-center gap-1 text-[11px] text-[#666666] hover:text-[#222222] cursor-pointer"
+                    >
+                      {soundEnabled ? (
+                        <>
+                          <Volume2 className="w-3.5 h-3.5 text-[#2bb74c]" /> Ses Açık
+                        </>
+                      ) : (
+                        <>
+                          <VolumeX className="w-3.5 h-3.5" /> Sessiz
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {blueCount === 0 ? (
+                    <p className="text-xs text-[#777777] py-3 text-center">
+                      Şu an aktif Mavi masa uyarısı bulunmuyor.
+                    </p>
+                  ) : (
+                    <div className="space-y-2 max-h-64 overflow-y-auto">
+                      {blueTables.map((t) => (
+                        <div
+                          key={t.table_id}
+                          className="rounded-xl bg-[#eff6ff] border border-[#bfdbfe] p-2.5 flex items-center justify-between gap-2"
+                        >
+                          <div>
+                            <div className="text-xs font-semibold text-[#1e3a8a]">
+                              {t.label} ({t.table_id})
+                            </div>
+                            <div className="text-[11px] text-[#3b82f6]">
+                              {Math.round(t.unattended_minutes)} dk ·{" "}
+                              {t.vision.items.slice(0, 2).join(", ") || "Eşya"}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onShowAlertRoute(t.table_id);
+                              setBellOpen(false);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-[11px] font-semibold cursor-pointer shrink-0"
+                          >
+                            <Navigation className="w-3 h-3" />
+                            Yol
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           <button
             type="button"
             onClick={onOpenApiModal}

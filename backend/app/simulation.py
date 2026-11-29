@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import random
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
@@ -62,6 +63,7 @@ class SimulationManager:
 
         self._ticker_task: Optional[asyncio.Task] = None
         self._lock = asyncio.Lock()
+        self._auto_event_minutes: float = 0.0
 
     async def initialize(self) -> None:
         await self.apply_demo_preset("default")
@@ -83,6 +85,40 @@ class SimulationManager:
             await asyncio.sleep(1.0)
             if not self.paused and self.minutes_per_second > 0:
                 await self.advance_clock(self.minutes_per_second)
+                self._auto_event_minutes += self.minutes_per_second
+                # Trigger autonomous student arrival/departure every ~12 simulated minutes
+                if self._auto_event_minutes >= 12.0:
+                    self._auto_event_minutes = 0.0
+                    await self._run_autonomous_step()
+
+    async def _run_autonomous_step(self) -> None:
+        """Simulate realistic student arrivals/departures even when 3D view is closed."""
+        changed = False
+        async with self._lock:
+            lib_tables = [t for t in self.tables.values() if t.zone == "library"]
+            empty_tables = [t for t in lib_tables if t.scenario == "empty"]
+            occupied_tables = [t for t in lib_tables if t.scenario == "occupied"]
+
+            action_roll = random.random()
+            if empty_tables and (action_roll < 0.52 or len(occupied_tables) <= 2):
+                target = random.choice(empty_tables)
+                target.scenario = "occupied"
+                target.unattended_minutes = 0.0
+                await self._analyze_and_attach(target)
+                changed = True
+            elif occupied_tables:
+                target = random.choice(occupied_tables)
+                # 55% leave belongings behind (starts unattended timer), 45% pack up and leave
+                target.scenario = "items_only" if random.random() < 0.55 else "empty"
+                target.unattended_minutes = 0.0
+                await self._analyze_and_attach(target)
+                changed = True
+
+            if changed:
+                self._recompute_zone("library", delta_minutes=0.0)
+
+        if changed:
+            await self.broadcast()
 
     def _zone_tables_list(self, zone: str) -> List[TableState]:
         return [t for t in self.tables.values() if t.zone == zone]
