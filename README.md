@@ -23,7 +23,7 @@
 - 🔵 **Mavi (`BLUE`):** Öğrenci YOK + eşya VAR + `sayaç >= 60 dk` **VE** `genel doluluk >= eşik (varsayılan %70)` → Görevli uyarısı üretilir. *(Öğrenci geri dönerse sayaç sıfırlanır ve masa tekrar aktif Kırmızı olur.)*
 
 ### 3. Kota Korumalı Yapay Zekâ Mimarisi & KVKK
-- **Multimodal Vision (`gemini-3.5-flash-lite`):** `google-genai` SDK + **Structured Output** ile `person_detected`, `items`, Türkçe `scene_summary` ve `0–1000` normalize `box_2d` koordinatları üretilir; kamera görüntüsü üstüne responsive SVG kutuları çizilir.
+- **Multimodal Vision :** `google-genai` SDK + **Structured Output** ile `person_detected`, `items`, Türkçe `scene_summary` ve `0–1000` normalize `box_2d` koordinatları üretilir; kamera görüntüsü üstüne responsive SVG kutuları çizilir.
 - **Arayüzden Canlı API Anahtarı Girme:** Üst bardaki **`API Anahtarı`** butonuyla `.env` düzenlemeden kendi Google AI Studio anahtarınızı girip modeli seçebilirsiniz (`POST /api/vision/api-key`, arayüzde maskelenir).
 - **SHA-256 SQLite Önbelleği (`vision_cache`):** Event-driven tetikleme + içerik bazlı SHA-256 cache sayesinde aynı kare tekrar geldiğinde `0` API çağrısıyla `<2 ms`'de yanıt döner.
 - **Adapter Pattern Fallback (`VisionAnalyzer`):** İnternet veya kota sorununda `Gemini` → `Cache-Only` / opsiyonel yerel `YOLOv8n` moduna kesintisiz geçer.
