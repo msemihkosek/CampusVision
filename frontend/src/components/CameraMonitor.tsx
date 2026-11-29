@@ -4,13 +4,21 @@ import {
   Camera,
   CheckCircle2,
   Code2,
-  Database,
   Eye,
   EyeOff,
-  ShieldCheck,
-  Zap,
+  FastForward,
+  RotateCcw,
 } from "lucide-react";
-import type { ScenarioType, TableState, VisionResult } from "../types/simulation";
+import type {
+  AIMode,
+  ClockState,
+  DemoPreset,
+  ScenarioType,
+  TableState,
+  VisionResult,
+  VisionStatusInfo,
+  ZoneStats,
+} from "../types/simulation";
 
 export interface Live3DScanState {
   imageDataUrl: string;
@@ -20,136 +28,239 @@ export interface Live3DScanState {
 
 interface CameraMonitorProps {
   table: TableState | undefined;
-  actionButtonLabel: string;
-  limitMinutes: number;
+  stats: ZoneStats;
+  clock: ClockState;
+  visionStatus: VisionStatusInfo;
   busy: boolean;
   liveScan: Live3DScanState | null;
   onClearLiveScan: () => void;
   onStaffAction: (tableId: string) => void;
   onScenarioChange: (tableId: string, scenario: ScenarioType) => void;
+  onAdvance: (minutes: number) => void;
+  onThresholdChange: (threshold: number) => void;
+  onSpeedChange: (minsPerSec: number) => void;
+  onVisionModeChange: (mode: AIMode) => void;
+  onPreset: (preset: DemoPreset) => void;
 }
 
 export function CameraMonitor({
   table,
-  actionButtonLabel,
-  limitMinutes,
+  stats,
+  clock,
+  visionStatus,
   busy,
   liveScan,
   onClearLiveScan,
   onStaffAction,
   onScenarioChange,
+  onAdvance,
+  onThresholdChange,
+  onSpeedChange,
+  onVisionModeChange,
+  onPreset,
 }: CameraMonitorProps) {
   const [showBoxes, setShowBoxes] = useState(true);
   const [showRawJson, setShowRawJson] = useState(false);
 
   if (!table) {
     return (
-      <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-sm">
-        3D sahneden bir masa seçin.
+      <div className="bankist-card p-6 text-center text-[#777777] text-sm">
+        Soldan bir masa seçin.
       </div>
     );
   }
 
-  // Default: always show the selected desk's state-matched real CCTV photo & Gemini detections.
-  // If user explicitly clicked "3D Kareyi Gemini AI ile Tara", show that until desk changes or user returns.
   const isShowingLive3D = liveScan !== null;
   const activeImageSrc = isShowingLive3D ? liveScan.imageDataUrl : table.image_url;
   const activeVision = isShowingLive3D ? liveScan.vision : table.vision;
   const activeSha = isShowingLive3D ? liveScan.imageSha256 : table.image_sha256;
-
-  const statusMeta =
-    table.status === "GREEN"
-      ? {
-          text: "YEŞİL (Boş Masa)",
-          color: "text-emerald-400",
-          camBorder: "border-emerald-500/40",
-          pill: "bg-emerald-500/20 text-emerald-200 border-emerald-500/40",
-        }
-      : table.status === "BLUE"
-      ? {
-          text: `MAVİ (Sahipsiz Eşya · ${Math.round(table.unattended_minutes)} dk)`,
-          color: "text-sky-400",
-          camBorder: "border-sky-400/70",
-          pill: "bg-sky-500/25 text-sky-200 border-sky-400/50",
-        }
-      : table.vision.person_detected
-      ? {
-          text: "KIRMIZI (Öğrenci Çalışıyor)",
-          color: "text-rose-400",
-          camBorder: "border-rose-500/45",
-          pill: "bg-rose-500/20 text-rose-200 border-rose-500/40",
-        }
-      : {
-          text: `KIRMIZI (Eşya Bırakıldı · ${Math.round(table.unattended_minutes)}/${limitMinutes} dk)`,
-          color: "text-rose-400",
-          camBorder: "border-rose-500/45",
-          pill: "bg-amber-500/20 text-amber-200 border-amber-500/40",
-        };
+  const thresholdPct = Math.round(stats.occupancy_threshold * 100);
 
   return (
-    <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3.5">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Camera className="w-4 h-4 text-sky-400" />
-          <h2 className="text-sm font-bold text-white">
-            {isShowingLive3D
-              ? "Canlı 3D Kare AI Taraması"
-              : `Canlı Masa Kamerası · ${table.label} (${table.table_id})`}
-          </h2>
-        </div>
+    <div className="space-y-5">
+      {/* Card 1: Clean White Camera & Gemini Vision Card */}
+      <div className="bankist-card p-5 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Camera className="w-4 h-4 text-[#2bb74c]" />
+            <h2 className="text-sm font-semibold text-[#333333]">
+              {isShowingLive3D
+                ? "Canlı 3D Kare AI Taraması"
+                : `${table.label} (${table.table_id}) · CCTV`}
+            </h2>
+          </div>
 
-        <div className="flex items-center gap-1.5">
-          {isShowingLive3D && (
+          <div className="flex items-center gap-1.5">
+            {isShowingLive3D && (
+              <button
+                type="button"
+                onClick={onClearLiveScan}
+                className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full bg-[#f3f3f3] hover:bg-[#e8e8e8] text-[#333333] cursor-pointer"
+              >
+                <ArrowLeft className="w-3 h-3" /> Masa CCTV
+              </button>
+            )}
             <button
               type="button"
-              onClick={onClearLiveScan}
-              className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/40 cursor-pointer"
+              onClick={() => setShowBoxes((v) => !v)}
+              className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full bg-[#f3f3f3] hover:bg-[#e8e8e8] text-[#444444] cursor-pointer"
             >
-              <ArrowLeft className="w-3 h-3" /> Masa CCTV
+              {showBoxes ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+              Kutu
             </button>
+          </div>
+        </div>
+
+        {/* CCTV Frame + SVG Bounding Boxes */}
+        <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-[#1a1a1a] border border-[#e5e5e5]">
+          {activeImageSrc ? (
+            <img
+              src={activeImageSrc}
+              alt={`${table.label} CCTV`}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-[#999999] text-xs">
+              Kamera görüntüsü yükleniyor...
+            </div>
           )}
 
-          <span
-            className={`inline-flex items-center gap-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md border ${
-              activeVision.cache_hit
-                ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                : "bg-indigo-500/15 text-indigo-300 border-indigo-500/30"
-            }`}
-          >
-            {activeVision.cache_hit ? (
-              <>
-                <Database className="w-3 h-3" /> CACHE ({activeVision.latency_ms}ms)
-              </>
-            ) : (
-              <>
-                <Zap className="w-3 h-3" /> {activeVision.engine}
-              </>
-            )}
-          </span>
+          <div className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-mono">
+            {isShowingLive3D ? "3D CCTV" : `CAM-${table.table_id}`} ·{" "}
+            {activeVision.cache_hit ? "CACHE" : activeVision.engine}
+          </div>
 
-          <button
-            type="button"
-            onClick={() => setShowBoxes((v) => !v)}
-            className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer"
-          >
-            {showBoxes ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
-            Kutu
-          </button>
+          {showBoxes && activeVision.detections.length > 0 && (
+            <svg
+              viewBox="0 0 1000 1000"
+              preserveAspectRatio="none"
+              className="absolute inset-0 w-full h-full pointer-events-none"
+            >
+              {activeVision.detections.map((det, idx) => {
+                const [yMin, xMin, yMax, xMax] = det.box_2d;
+                const w = Math.max(10, xMax - xMin);
+                const h = Math.max(10, yMax - yMin);
+                const isPerson = det.label.toLowerCase() === "person";
+                const stroke = isPerson ? "#ff585f" : "#2bb74c";
+                const fill = isPerson
+                  ? "rgba(255,88,95,0.16)"
+                  : "rgba(43,183,76,0.18)";
+                const labelY = yMin > 46 ? yMin - 42 : yMin + 4;
+
+                return (
+                  <g key={`${det.label}-${idx}`}>
+                    <rect
+                      x={xMin}
+                      y={yMin}
+                      width={w}
+                      height={h}
+                      fill={fill}
+                      stroke={stroke}
+                      strokeWidth="5"
+                      rx="8"
+                    />
+                    <rect
+                      x={xMin}
+                      y={labelY}
+                      width={Math.max(115, det.label.length * 16 + 24)}
+                      height="38"
+                      fill={stroke}
+                      rx="6"
+                    />
+                    <text
+                      x={xMin + 12}
+                      y={labelY + 26}
+                      fill="#ffffff"
+                      fontSize="24"
+                      fontWeight="700"
+                      fontFamily="JetBrains Mono, monospace"
+                    >
+                      {det.label}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          )}
+        </div>
+
+        {/* Concise AI Summary + optional Raw JSON toggle */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium text-[#555555]">Yapay Zekâ Özeti</span>
+            <button
+              type="button"
+              onClick={() => setShowRawJson((v) => !v)}
+              className="inline-flex items-center gap-1 text-[11px] text-[#177f2f] hover:underline cursor-pointer"
+            >
+              <Code2 className="w-3.5 h-3.5" />
+              {showRawJson ? "Özeti Göster" : "JSON"}
+            </button>
+          </div>
+
+          {showRawJson ? (
+            <pre className="text-[11px] font-mono bg-[#f7f7f7] text-[#333333] p-3 rounded-xl border border-[#e5e5e5] overflow-x-auto max-h-40">
+              {JSON.stringify(
+                {
+                  table_id: table.table_id,
+                  sha256: activeSha.slice(0, 14) + "...",
+                  person_detected: activeVision.person_detected,
+                  items: activeVision.items,
+                  detections: activeVision.detections,
+                  cache_hit: activeVision.cache_hit,
+                },
+                null,
+                2
+              )}
+            </pre>
+          ) : (
+            <p className="text-xs text-[#555555] leading-relaxed bg-[#f8f8f8] rounded-xl p-3 border border-[#ececec]">
+              {activeVision.scene_summary}
+            </p>
+          )}
         </div>
       </div>
 
-      {/* Selected Desk Status + Manual Scenario Override */}
-      <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-950/90 border border-slate-800">
-        <div className="text-xs text-slate-300">
-          Durum: <span className={`font-bold ${statusMeta.color}`}>{statusMeta.text}</span>
+      {/* Card 2: Bankist Blue Gradient Operation Card — Staff Action & Desk Scenario */}
+      <div className="bankist-gradient-blue rounded-2xl p-5 text-white shadow-sm space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-base font-semibold">
+            {table.status === "BLUE" ? "Görevli Müdahalesi Gerekiyor" : `${table.label} İşlemleri`}
+          </h3>
+          {table.status === "BLUE" && (
+            <span className="text-xs font-mono bg-white/20 px-2.5 py-0.5 rounded-full">
+              {Math.round(table.unattended_minutes)} dk
+            </span>
+          )}
         </div>
 
-        <div className="flex items-center gap-1">
+        {table.status === "BLUE" ? (
+          <div className="space-y-3">
+            <p className="text-xs text-white/90">
+              Eşyalar ({table.vision.items.join(", ") || "laptop, çanta"}) {stats.unattended_limit_minutes}{" "}
+              dakikadır sahipsiz.
+            </p>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onStaffAction(table.table_id)}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-white text-[#1d4ed8] font-semibold text-xs shadow-sm hover:bg-[#f0f7ff] transition cursor-pointer disabled:opacity-60"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              {stats.action_button_label}
+            </button>
+          </div>
+        ) : (
+          <p className="text-xs text-white/90">
+            Seçili masanın durumunu anında test etmek için senaryo seçin:
+          </p>
+        )}
+
+        <div className="grid grid-cols-3 gap-2 pt-1">
           {(
             [
               { id: "empty", label: "Boşalt" },
-              { id: "occupied", label: "Öğrenci Oturt" },
+              { id: "occupied", label: "Kişi Oturt" },
               { id: "items_only", label: "Eşya Bırak" },
             ] as const
           ).map((btn) => (
@@ -158,10 +269,10 @@ export function CameraMonitor({
               type="button"
               disabled={busy}
               onClick={() => onScenarioChange(table.table_id, btn.id)}
-              className={`px-2 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+              className={`py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
                 table.scenario === btn.id
-                  ? "bg-sky-500/25 text-sky-200 border-sky-400/50"
-                  : "bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200"
+                  ? "bg-white text-[#1d4ed8] font-semibold shadow-xs"
+                  : "bg-white/20 text-white hover:bg-white/30"
               }`}
             >
               {btn.label}
@@ -170,182 +281,85 @@ export function CameraMonitor({
         </div>
       </div>
 
-      {/* Realistic CCTV Camera Feed matching selected desk's live state + Gemini Bounding Boxes */}
-      <div
-        className={`relative w-full aspect-video rounded-xl overflow-hidden bg-slate-950 border-2 transition-colors ${statusMeta.camBorder}`}
-      >
-        {activeImageSrc ? (
-          <img
-            src={activeImageSrc}
-            alt={`${table.label} CCTV`}
-            className="w-full h-full object-cover"
+      {/* Card 3: Bankist Yellow Gradient Operation Card — Simulation Time & Threshold */}
+      <div className="bankist-gradient-yellow rounded-2xl p-5 text-[#333333] shadow-sm space-y-3.5">
+        <div className="flex items-center justify-between">
+          <h3 className="text-base font-semibold">Zaman &amp; Eşik Simülasyonu</h3>
+          <select
+            value={clock.minutes_per_second}
+            onChange={(e) => onSpeedChange(Number(e.target.value))}
+            className="bg-white/80 rounded-full px-2.5 py-1 text-[11px] font-mono font-semibold text-[#333333] focus:outline-none"
+          >
+            <option value={1}>1sn = 1dk</option>
+            <option value={5}>1sn = 5dk</option>
+            <option value={10}>1sn = 10dk</option>
+          </select>
+        </div>
+
+        {/* +5 / +15 / +60 min buttons */}
+        <div className="grid grid-cols-3 gap-2">
+          {[5, 15, 60].map((m) => (
+            <button
+              key={m}
+              type="button"
+              disabled={busy}
+              onClick={() => onAdvance(m)}
+              className="inline-flex items-center justify-center gap-1 py-1.5 rounded-full bg-white/85 hover:bg-white text-[#333333] text-xs font-semibold transition cursor-pointer"
+            >
+              <FastForward className="w-3 h-3" />+{m} dk
+            </button>
+          ))}
+        </div>
+
+        {/* Threshold Slider */}
+        <div className="space-y-1">
+          <div className="flex justify-between text-xs font-medium">
+            <span>Mavi Uyarı Doluluk Eşiği</span>
+            <span className="font-mono font-bold">%{thresholdPct}</span>
+          </div>
+          <input
+            type="range"
+            min={50}
+            max={100}
+            step={5}
+            value={thresholdPct}
+            onChange={(e) => onThresholdChange(Number(e.target.value) / 100)}
+            className="w-full accent-[#333333] cursor-pointer h-1.5"
           />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-slate-500 text-xs">
-            Kamera görüntüsü yükleniyor...
-          </div>
-        )}
-
-        {/* Top-left CCTV HUD */}
-        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur text-[10px] font-mono text-slate-200 border border-slate-700/80">
-          <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-          {isShowingLive3D ? "3D CCTV → GEMINI" : `CAM-${table.table_id}`}
-          <span className="text-slate-600">|</span>
-          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-          <span className="text-emerald-300">KVKK Anonim</span>
         </div>
 
-        {/* Top-right live state pill */}
-        {!isShowingLive3D && (
-          <div
-            className={`absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg backdrop-blur text-[10px] font-bold border ${statusMeta.pill}`}
-          >
-            {table.scenario === "empty"
-              ? "BOŞ GÖRÜNTÜ"
-              : table.scenario === "occupied"
-              ? "DOLU · ÖĞRENCİ"
-              : "SAHİPSİZ EŞYA"}
+        {/* Presets & AI Mode */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-black/10">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onPreset("default")}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/80 hover:bg-white text-[11px] font-medium cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" /> Varsayılan
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onPreset("library_blue_demo")}
+              className="px-2.5 py-1 rounded-full bg-white/80 hover:bg-white text-[11px] font-medium cursor-pointer"
+            >
+              Mavi Demo
+            </button>
           </div>
-        )}
 
-        {/* SVG Bounding Boxes (0-1000 normalized from Gemini 3.5 Flash-Lite) */}
-        {showBoxes && activeVision.detections.length > 0 && (
-          <svg
-            viewBox="0 0 1000 1000"
-            preserveAspectRatio="none"
-            className="absolute inset-0 w-full h-full pointer-events-none"
+          <select
+            value={visionStatus.requested_mode}
+            onChange={(e) => onVisionModeChange(e.target.value as AIMode)}
+            className="bg-white/80 rounded-full px-2.5 py-1 text-[11px] font-semibold text-[#333333] focus:outline-none"
+            title="AI Motoru"
           >
-            {activeVision.detections.map((det, idx) => {
-              const [yMin, xMin, yMax, xMax] = det.box_2d;
-              const w = Math.max(10, xMax - xMin);
-              const h = Math.max(10, yMax - yMin);
-              const isPerson = det.label.toLowerCase() === "person";
-              const stroke = isPerson ? "#fb7185" : "#38bdf8";
-              const fill = isPerson
-                ? "rgba(244,63,94,0.16)"
-                : "rgba(56,189,248,0.18)";
-              const labelY = yMin > 46 ? yMin - 42 : yMin + 4;
-
-              return (
-                <g key={`${det.label}-${idx}`}>
-                  <rect
-                    x={xMin}
-                    y={yMin}
-                    width={w}
-                    height={h}
-                    fill={fill}
-                    stroke={stroke}
-                    strokeWidth="5"
-                    rx="8"
-                  />
-                  <rect
-                    x={xMin}
-                    y={labelY}
-                    width={Math.max(115, det.label.length * 16 + 24)}
-                    height="38"
-                    fill={stroke}
-                    rx="6"
-                  />
-                  <text
-                    x={xMin + 12}
-                    y={labelY + 26}
-                    fill="#020617"
-                    fontSize="24"
-                    fontWeight="800"
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    {det.label}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-        )}
-      </div>
-
-      {/* Staff Intervention CTA when BLUE */}
-      {table.status === "BLUE" && (
-        <div className="p-3.5 rounded-xl bg-sky-500/15 border border-sky-400/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold text-sky-200 uppercase tracking-wide">
-              Görevli Müdahalesi Gerekiyor ({Math.round(table.unattended_minutes)} dk &ge;{" "}
-              {limitMinutes} dk)
-            </p>
-            <p className="text-xs text-sky-100/80 mt-0.5">
-              Tespit edilen eşyalar:{" "}
-              <span className="font-semibold">
-                {table.vision.items.join(", ") || "laptop, çanta, kitap"}
-              </span>
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onStaffAction(table.table_id)}
-            className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold text-xs shadow-lg shadow-sky-500/25 transition cursor-pointer disabled:opacity-50"
-          >
-            <CheckCircle2 className="w-4 h-4" />
-            {actionButtonLabel}
-          </button>
+            <option value="gemini">Gemini 3.5</option>
+            <option value="cache_only">Cache-Only</option>
+            <option value="yolo">Yerel YOLO</option>
+          </select>
         </div>
-      )}
-
-      {/* Structured AI Output Summary */}
-      <div className="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-2">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-semibold text-slate-300">
-            Gemini 3.5 Flash-Lite Vision Çıktısı (Structured JSON)
-          </span>
-          <button
-            type="button"
-            onClick={() => setShowRawJson((v) => !v)}
-            className="inline-flex items-center gap-1 text-[11px] text-sky-400 hover:text-sky-300 cursor-pointer"
-          >
-            <Code2 className="w-3.5 h-3.5" />
-            {showRawJson ? "Özeti Göster" : "Ham JSON"}
-          </button>
-        </div>
-
-        {showRawJson ? (
-          <pre className="text-[11px] font-mono text-sky-200 overflow-x-auto max-h-44 p-2 rounded-lg bg-slate-900/90 border border-slate-800">
-            {JSON.stringify(
-              {
-                table_id: table.table_id,
-                scenario: table.scenario,
-                image_sha256: activeSha.slice(0, 16) + "...",
-                person_detected: activeVision.person_detected,
-                items: activeVision.items,
-                scene_summary: activeVision.scene_summary,
-                detections: activeVision.detections,
-                cache_hit: activeVision.cache_hit,
-                engine: activeVision.engine,
-              },
-              null,
-              2
-            )}
-          </pre>
-        ) : (
-          <div className="space-y-1.5 text-xs">
-            <p className="text-slate-200 leading-relaxed">{activeVision.scene_summary}</p>
-            <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono">
-              <span
-                className={`px-2 py-0.5 rounded ${
-                  activeVision.person_detected
-                    ? "bg-rose-500/20 text-rose-300"
-                    : "bg-slate-800 text-slate-400"
-                }`}
-              >
-                person_detected: {String(activeVision.person_detected)}
-              </span>
-              <span className="px-2 py-0.5 rounded bg-slate-800 text-sky-300">
-                detections: {activeVision.detections.length} kutu
-              </span>
-              <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-400">
-                sha256: {activeSha.slice(0, 10)}
-              </span>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

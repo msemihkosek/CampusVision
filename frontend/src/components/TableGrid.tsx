@@ -1,4 +1,3 @@
-import { LayoutGrid } from "lucide-react";
 import type { ScenarioType, TableState } from "../types/simulation";
 import { TableCard } from "./TableCard";
 
@@ -18,18 +17,17 @@ export function TableGrid({
   onScenarioChange,
 }: TableGridProps) {
   return (
-    <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-white flex items-center gap-2">
-          <LayoutGrid className="w-4 h-4 text-sky-400" />
-          Kütüphane Kat Krokisi (12 Masa — 3×4 Düzen)
+    <div className="bankist-card overflow-hidden">
+      <div className="px-5 py-4 border-b border-[#efefef] flex flex-wrap items-center justify-between gap-2 bg-white">
+        <h2 className="text-base font-semibold text-[#333333]">
+          12 Masa Durum Listesi
         </h2>
-        <span className="text-xs text-slate-400">
-          Kamerasını görmek için masaya tıklayın · Alt butonlardan senaryo değiştirin
+        <span className="text-xs text-[#888888]">
+          Satıra tıkla: kamerayı aç · Sağdan senaryoyu test et
         </span>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
+      <div className="max-h-[540px] overflow-y-auto divide-y divide-[#efefef]">
         {tables.map((table) => (
           <TableCard
             key={table.table_id}

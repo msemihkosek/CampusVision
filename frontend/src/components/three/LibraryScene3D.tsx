@@ -549,22 +549,22 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
     };
 
     return (
-      <div className="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden flex flex-col">
-        {/* 3D Viewport Toolbar */}
-        <div className="px-4 py-2.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-900">
-          <div className="flex items-center gap-2">
-            <Video className="w-4 h-4 text-sky-400" />
-            <span className="text-sm font-bold text-white">
-              Canlı 3D Kütüphane Simülasyonu (Three.js)
+      <div className="bankist-card overflow-hidden flex flex-col">
+        {/* Clean Bankist Light Toolbar */}
+        <div className="px-5 py-3 border-b border-[#efefef] flex flex-wrap items-center justify-between gap-2 bg-white">
+          <div className="flex items-center gap-2.5">
+            <Video className="w-4 h-4 text-[#2bb74c]" />
+            <span className="text-sm font-semibold text-[#333333]">
+              3D Kütüphane Simülasyonu
             </span>
             <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+              className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
                 simRunning
-                  ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40"
-                  : "bg-slate-800 text-slate-400 border-slate-700"
+                  ? "bg-[#eefbf1] text-[#177f2f]"
+                  : "bg-[#f3f3f3] text-[#777777]"
               }`}
             >
-              {simRunning ? "● ÖĞRENCİLER AKTİF" : "DURAKLATILDI"}
+              {simRunning ? "● Öğrenciler Aktif" : "Duraklatıldı"}
             </span>
           </div>
 
@@ -573,23 +573,23 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
             <button
               type="button"
               onClick={() => setShowScanCones((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
                 showScanCones
-                  ? "bg-sky-500/20 text-sky-200 border-sky-400/50"
-                  : "bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200"
+                  ? "bg-[#eefbf1] text-[#177f2f] border-[#bfe8c8]"
+                  : "bg-[#f3f3f3] text-[#666666] border-[#e2e2e2] hover:text-[#333333]"
               }`}
             >
               {showScanCones ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-              Kamera Tarama Açısı: {showScanCones ? "AÇIK" : "KAPALI"}
+              Tarama Açısı: {showScanCones ? "Açık" : "Kapalı"}
             </button>
 
             {/* Camera Viewpoint Presets */}
-            <div className="flex items-center bg-slate-950 p-0.5 rounded-lg border border-slate-800">
+            <div className="flex items-center bg-[#f3f3f3] p-0.5 rounded-full border border-[#e5e5e5]">
               {(
                 [
-                  { id: "orbit", label: "3D Serbest", icon: ScanEye },
-                  { id: "cctv", label: "Tavan CCTV", icon: Camera },
-                  { id: "desk", label: "Masa Yakın", icon: Focus },
+                  { id: "orbit", label: "Serbest", icon: ScanEye },
+                  { id: "cctv", label: "CCTV", icon: Camera },
+                  { id: "desk", label: "Yakın", icon: Focus },
                 ] as const
               ).map((m) => {
                 const Icon = m.icon;
@@ -598,10 +598,10 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
                     key={m.id}
                     type="button"
                     onClick={() => applyViewMode(m.id)}
-                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition cursor-pointer ${
                       viewMode === m.id
-                        ? "bg-sky-500 text-slate-950"
-                        : "text-slate-400 hover:text-slate-200"
+                        ? "bg-white text-[#333333] shadow-xs font-semibold"
+                        : "text-[#666666] hover:text-[#333333]"
                     }`}
                   >
                     <Icon className="w-3 h-3" />
@@ -616,26 +616,21 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
               type="button"
               disabled={analyzing3D}
               onClick={handleCaptureForGemini}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#333333] hover:bg-[#111111] text-white text-xs font-medium transition cursor-pointer disabled:opacity-50"
               title="Şu anki 3D kamera görüntüsünü gerçek Gemini 3.5 Flash-Lite AI modeline gönder"
             >
               <Camera className="w-3.5 h-3.5" />
-              {analyzing3D ? "Analiz Ediliyor..." : "3D Kareyi Gemini AI ile Tara"}
+              {analyzing3D ? "Taranıyor..." : "3D Kareyi Tara"}
             </button>
           </div>
         </div>
 
         {/* WebGL Canvas Container */}
-        <div className="relative w-full h-[460px] sm:h-[520px] bg-slate-950">
+        <div className="relative w-full h-[440px] sm:h-[500px] bg-slate-950">
           <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
 
-          {/* Subtle bottom-left instructions overlay */}
-          <div className="absolute bottom-3 left-3 px-3 py-1.5 rounded-lg bg-slate-950/80 backdrop-blur border border-slate-800 text-[11px] text-slate-300 pointer-events-none flex flex-wrap items-center gap-3">
-            <span>🖱️ Sürükle: Döndür · Tekerlek: Yakınlaş · Masaya Tıkla: Seç</span>
-            <span className="text-slate-600">|</span>
-            <span className="text-sky-300 font-medium">
-              4 Tavan CCTV Kamerası · 12 Masa
-            </span>
+          <div className="absolute bottom-3 left-3 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur text-[11px] text-[#444444] pointer-events-none shadow-xs">
+            Sürükle: Döndür · Tekerlek: Yakınlaş · Masaya Tıkla: Seç
           </div>
         </div>
       </div>

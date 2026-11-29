@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Box, List } from "lucide-react";
+import { BankistInfoSection } from "./components/BankistInfoSection";
 import { CameraMonitor, type Live3DScanState } from "./components/CameraMonitor";
-import { ControlBar } from "./components/ControlBar";
-import { HeaderBar } from "./components/HeaderBar";
+import { ControlBar, type AdminTab } from "./components/ControlBar";
+import { HeaderBar, type UserRoleView } from "./components/HeaderBar";
 import { StaffLogsPanel } from "./components/StaffLogsPanel";
+import { StudentView } from "./components/StudentView";
 import { TableGrid } from "./components/TableGrid";
 import {
   LibraryScene3D,
@@ -19,6 +22,9 @@ import type {
 export default function App() {
   const [snapshot, setSnapshot] = useState<SimulationSnapshot | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
+  const [role, setRole] = useState<UserRoleView>("student");
+  const [adminTab, setAdminTab] = useState<AdminTab>("live");
+  const [leftView, setLeftView] = useState<"3d" | "list">("3d");
   const [selectedTableId, setSelectedTableId] = useState<string>("LIB-04");
   const [busy, setBusy] = useState(false);
   const [analyzing3D, setAnalyzing3D] = useState(false);
@@ -136,79 +142,122 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
-      <HeaderBar
-        libraryStats={libraryStats}
-        wsConnected={wsConnected}
-        visionStatus={snapshot?.vision_status}
-      />
+    <div className="min-h-screen bg-[#f3f3f3] text-[#444444] flex flex-col">
+      <HeaderBar role={role} onRoleChange={setRole} wsConnected={wsConnected} />
 
-      <main className="max-w-[1640px] w-full mx-auto px-4 py-4 space-y-4 flex-1">
+      <main className="flex-1 w-full">
         {errorMsg && (
-          <div className="px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs">
-            ⚠️ {errorMsg}
+          <div className="max-w-7xl mx-auto px-6 pt-4">
+            <div className="px-4 py-2.5 rounded-xl bg-[#fff1f2] border border-[#fecdd3] text-[#be123c] text-xs">
+              ⚠️ {errorMsg}
+            </div>
           </div>
         )}
 
         {!snapshot || !libraryStats ? (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-12 text-center text-slate-400 text-sm">
-            Simülasyon sunucusuna bağlanılıyor (`http://127.0.0.1:8000`)...
+          <div className="max-w-4xl mx-auto px-6 py-16">
+            <div className="bankist-card p-12 text-center text-[#777777] text-sm">
+              Simülasyon sunucusuna bağlanılıyor (`http://127.0.0.1:8000`)...
+            </div>
           </div>
+        ) : role === "student" ? (
+          <StudentView
+            stats={libraryStats}
+            tables={libraryTables}
+            clock={snapshot.clock}
+          />
         ) : (
-          <>
+          <div className="max-w-7xl mx-auto px-6 py-6 space-y-6">
             <ControlBar
               stats={libraryStats}
               clock={snapshot.clock}
               visionStatus={snapshot.vision_status}
+              activeTab={adminTab}
               busy={busy}
-              onThresholdChange={handleThresholdChange}
+              onTabChange={setAdminTab}
               onTogglePause={handleTogglePause}
-              onSpeedChange={handleSpeedChange}
-              onAdvance={handleAdvance}
-              onVisionModeChange={handleVisionModeChange}
-              onPreset={handlePreset}
             />
 
-            {/* Main Hero Row: Interactive 3D Three.js Library + Right Monitor & Staff Logs */}
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-              <div className="xl:col-span-8 space-y-4">
-                <LibraryScene3D
-                  ref={scene3DRef}
-                  tables={libraryTables}
-                  selectedTableId={selectedTable?.table_id ?? "LIB-04"}
-                  limitMinutes={libraryStats.unattended_limit_minutes}
-                  simRunning={!snapshot.clock.paused}
-                  onSelectTable={handleSelectTable}
-                  onAutonomousScenarioChange={handleAutonomousScenarioChange}
-                  onAnalyzeLive3D={handleAnalyzeLive3D}
-                  analyzing3D={analyzing3D}
-                />
+            {adminTab === "logs" ? (
+              <StaffLogsPanel logs={snapshot.recent_logs} />
+            ) : adminTab === "how" ? (
+              <BankistInfoSection />
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* Left Column: Clean 2-tab focus (3D Library OR 12-Desk Bankist List) */}
+                <div className="lg:col-span-7 space-y-4">
+                  <div className="inline-flex p-1 rounded-full bg-white border border-[#e5e5e5] shadow-xs">
+                    <button
+                      type="button"
+                      onClick={() => setLeftView("3d")}
+                      className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
+                        leftView === "3d"
+                          ? "bankist-gradient-green text-white shadow-xs"
+                          : "text-[#666666] hover:text-[#333333]"
+                      }`}
+                    >
+                      <Box className="w-3.5 h-3.5" />
+                      3D Kütüphane
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLeftView("list")}
+                      className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
+                        leftView === "list"
+                          ? "bankist-gradient-green text-white shadow-xs"
+                          : "text-[#666666] hover:text-[#333333]"
+                      }`}
+                    >
+                      <List className="w-3.5 h-3.5" />
+                      12 Masa Listesi
+                    </button>
+                  </div>
 
-                {/* Interactive 12-Table Quick Status & Override Grid */}
-                <TableGrid
-                  tables={libraryTables}
-                  limitMinutes={libraryStats.unattended_limit_minutes}
-                  selectedTableId={selectedTable?.table_id ?? null}
-                  onSelectTable={handleSelectTable}
-                  onScenarioChange={handleScenarioChange}
-                />
-              </div>
+                  {leftView === "3d" ? (
+                    <LibraryScene3D
+                      ref={scene3DRef}
+                      tables={libraryTables}
+                      selectedTableId={selectedTable?.table_id ?? "LIB-04"}
+                      limitMinutes={libraryStats.unattended_limit_minutes}
+                      simRunning={!snapshot.clock.paused}
+                      onSelectTable={handleSelectTable}
+                      onAutonomousScenarioChange={handleAutonomousScenarioChange}
+                      onAnalyzeLive3D={handleAnalyzeLive3D}
+                      analyzing3D={analyzing3D}
+                    />
+                  ) : (
+                    <TableGrid
+                      tables={libraryTables}
+                      limitMinutes={libraryStats.unattended_limit_minutes}
+                      selectedTableId={selectedTable?.table_id ?? null}
+                      onSelectTable={handleSelectTable}
+                      onScenarioChange={handleScenarioChange}
+                    />
+                  )}
+                </div>
 
-              <div className="xl:col-span-4 space-y-4">
-                <CameraMonitor
-                  table={selectedTable}
-                  actionButtonLabel={libraryStats.action_button_label}
-                  limitMinutes={libraryStats.unattended_limit_minutes}
-                  busy={busy}
-                  liveScan={liveScan}
-                  onClearLiveScan={() => setLiveScan(null)}
-                  onStaffAction={handleStaffAction}
-                  onScenarioChange={handleScenarioChange}
-                />
-                <StaffLogsPanel logs={snapshot.recent_logs} />
+                {/* Right Column: Bankist White CCTV Card + Blue & Yellow Gradient Cards */}
+                <div className="lg:col-span-5">
+                  <CameraMonitor
+                    table={selectedTable}
+                    stats={libraryStats}
+                    clock={snapshot.clock}
+                    visionStatus={snapshot.vision_status}
+                    busy={busy}
+                    liveScan={liveScan}
+                    onClearLiveScan={() => setLiveScan(null)}
+                    onStaffAction={handleStaffAction}
+                    onScenarioChange={handleScenarioChange}
+                    onAdvance={handleAdvance}
+                    onThresholdChange={handleThresholdChange}
+                    onSpeedChange={handleSpeedChange}
+                    onVisionModeChange={handleVisionModeChange}
+                    onPreset={handlePreset}
+                  />
+                </div>
               </div>
-            </div>
-          </>
+            )}
+          </div>
         )}
       </main>
     </div>
