@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { CheckCircle2, Lock, MapPin, Plug, VolumeX } from "lucide-react";
+import { CheckCircle2, LayoutGrid, Lock, Map, MapPin, Plug, VolumeX } from "lucide-react";
 import type { ClockState, TableState, ZoneStats } from "../types/simulation";
+import { StudentFloorPlan } from "./StudentFloorPlan";
 
 interface StudentViewProps {
   stats: ZoneStats;
@@ -9,6 +10,7 @@ interface StudentViewProps {
 }
 
 export function StudentView({ stats, tables, clock }: StudentViewProps) {
+  const [viewMode, setViewMode] = useState<"map" | "cards">("map");
   const [filterMode, setFilterMode] = useState<"all" | "available">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -33,9 +35,9 @@ export function StudentView({ stats, tables, clock }: StudentViewProps) {
   const isAvailable = (t: TableState) => t.status === "GREEN";
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
+    <div className="max-w-[1680px] mx-auto px-6 xl:px-10 py-7 space-y-7">
       {/* Bankist "Balance" Hero Summary */}
-      <section className="flex flex-wrap items-end justify-between gap-4 pb-6 border-b border-[#e2e2e2]">
+      <section className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-[#e2e2e2]">
         <div>
           <span className="text-xs font-semibold uppercase tracking-wider text-[#177f2f]">
             Canlı Kütüphane Durumu · Saat {clock.formatted_time}
@@ -47,7 +49,7 @@ export function StudentView({ stats, tables, clock }: StudentViewProps) {
             </span>
           </h1>
           <p className="text-sm text-[#666666] mt-2">
-            Yola çıkmadan önce boş masaları gör; vize haftasında boşuna zaman kaybetme.
+            Yola çıkmadan tavandan kütüphane krokisinde boş masaları gör; vize haftasında boşuna zaman kaybetme.
           </p>
         </div>
 
@@ -62,48 +64,85 @@ export function StudentView({ stats, tables, clock }: StudentViewProps) {
         </div>
       </section>
 
-      {/* Main 2-Column Bankist Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-        {/* Left: Clean Radar-Free Seat Grid (Green = Available, Gray = Unavailable) */}
-        <section className="lg:col-span-7 bankist-card p-6 space-y-5">
+      {/* Wide Desktop 12-Column Bankist Layout (8 cols Left Map/Grid + 4 cols Right Info) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-7 items-start">
+        {/* Left: Top-Down Floor Map OR Cards (Radar-Free, Green = Available, Gray = Unavailable) */}
+        <section className="xl:col-span-8 bankist-card p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold text-[#333333]">
-                1. Kat Çalışma Salonu Krokisi
+                1. Kat Çalışma Salonu — Tavandan Bakış
               </h2>
               <p className="text-xs text-[#777777]">
-                Yeşil masalar hemen oturmaya uygundur; gri masalar şu an doludur.
+                Yeşil masaya tıklayarak giriş kapısından yerini görebilirsin; gri masalar şu an doludur.
               </p>
             </div>
 
-            {/* Clean filter pills */}
-            <div className="inline-flex p-1 rounded-full bg-[#f3f3f3] border border-[#e6e6e6]">
-              <button
-                type="button"
-                onClick={() => setFilterMode("all")}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
-                  filterMode === "all"
-                    ? "bg-white text-[#333333] shadow-xs"
-                    : "text-[#666666] hover:text-[#333333]"
-                }`}
-              >
-                Tümü ({totalCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setFilterMode("available")}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
-                  filterMode === "available"
-                    ? "bg-[#2bb74c] text-white shadow-xs"
-                    : "text-[#666666] hover:text-[#333333]"
-                }`}
-              >
-                Sadece Müsait ({availableCount})
-              </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {/* View Switch: Top-Down Map vs Cards */}
+              <div className="inline-flex p-1 rounded-full bg-[#f3f3f3] border border-[#e6e6e6]">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("map")}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
+                    viewMode === "map"
+                      ? "bg-[#333333] text-white shadow-xs"
+                      : "text-[#666666] hover:text-[#333333]"
+                  }`}
+                >
+                  <Map className="w-3.5 h-3.5" />
+                  Tavandan Harita
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("cards")}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
+                    viewMode === "cards"
+                      ? "bg-[#333333] text-white shadow-xs"
+                      : "text-[#666666] hover:text-[#333333]"
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  Masa Kartları
+                </button>
+              </div>
+
+              {/* Filter: All vs Only Available */}
+              <div className="inline-flex p-1 rounded-full bg-[#f3f3f3] border border-[#e6e6e6]">
+                <button
+                  type="button"
+                  onClick={() => setFilterMode("all")}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
+                    filterMode === "all"
+                      ? "bg-white text-[#333333] shadow-xs"
+                      : "text-[#666666] hover:text-[#333333]"
+                  }`}
+                >
+                  Tümü ({totalCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterMode("available")}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
+                    filterMode === "available"
+                      ? "bg-[#2bb74c] text-white shadow-xs"
+                      : "text-[#666666] hover:text-[#333333]"
+                  }`}
+                >
+                  Sadece Müsait ({availableCount})
+                </button>
+              </div>
             </div>
           </div>
 
-          {visibleTables.length === 0 ? (
+          {viewMode === "map" ? (
+            <StudentFloorPlan
+              tables={tables}
+              selectedId={selectedId}
+              onlyAvailable={filterMode === "available"}
+              onSelectTable={setSelectedId}
+            />
+          ) : visibleTables.length === 0 ? (
             <div className="rounded-2xl bg-[#f7f7f7] border border-[#e5e5e5] p-10 text-center space-y-2">
               <p className="text-base font-semibold text-[#444444]">
                 Şu an tüm masalar dolu görünüyor
@@ -113,7 +152,7 @@ export function StudentView({ stats, tables, clock }: StudentViewProps) {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
               {visibleTables.map((table) => {
                 const free = isAvailable(table);
                 const selected = selectedId === table.table_id;
@@ -186,7 +225,7 @@ export function StudentView({ stats, tables, clock }: StudentViewProps) {
         </section>
 
         {/* Right: Bankist Gradient Info Cards (No Camera, No Technical Clutter) */}
-        <aside className="lg:col-span-5 space-y-5">
+        <aside className="xl:col-span-4 space-y-5">
           {/* Card 1: Bankist Primary Green Gradient Recommendation */}
           <div className="bankist-gradient-green rounded-2xl p-6 text-white shadow-sm space-y-4">
             <div className="flex items-center justify-between">
@@ -206,7 +245,7 @@ export function StudentView({ stats, tables, clock }: StudentViewProps) {
 
             <p className="text-sm text-white/90 leading-relaxed">
               {availableCount > 0
-                ? `1. Kat Çalışma Salonu'nda şu an ${availableCount} adet müsait masa bulunuyor. Yola çıkmadan haritadan yeşil masayı seçip gidebilirsin.`
+                ? `1. Kat Çalışma Salonu'nda şu an ${availableCount} adet müsait masa bulunuyor. Tavandan haritada yeşil bir masaya tıklayıp yerini görebilirsin.`
                 : "Şu an tüm masalar dolu. Kısa süre içinde boşalan masalar bu ekranda otomatik olarak yeşile dönecektir."}
             </p>
 
@@ -234,13 +273,13 @@ export function StudentView({ stats, tables, clock }: StudentViewProps) {
 
             {!selectedTable ? (
               <p className="text-sm text-[#777777] leading-relaxed">
-                Soldaki krokiden bir masaya dokunarak konum ve özellik bilgisini görebilirsin.
+                Soldaki tavandan krokiden bir masaya tıklayarak yerini ve özelliklerini görebilirsin.
               </p>
             ) : isAvailable(selectedTable) ? (
               <div className="space-y-3">
                 <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#177f2f] bg-[#eefbf1] px-3 py-1 rounded-full">
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  Bu masa şu an müsait
+                  Bu masa şu an müsait · Haritada yol çizildi
                 </div>
                 <div className="grid grid-cols-2 gap-2.5 text-xs text-[#555555]">
                   <div className="rounded-xl bg-[#f7f7f7] p-3 flex items-center gap-2">
@@ -256,7 +295,7 @@ export function StudentView({ stats, tables, clock }: StudentViewProps) {
             ) : (
               <div className="rounded-xl bg-[#f4f4f5] p-4 text-sm text-[#555555] leading-relaxed">
                 <strong>{selectedTable.label}</strong> şu an <strong>müsait değil</strong>.
-                Lütfen krokideki yeşil renkli masalardan birini seçin.
+                Lütfen haritadaki yeşil renkli masalardan birini seçin.
               </div>
             )}
           </div>

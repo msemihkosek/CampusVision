@@ -166,6 +166,149 @@ export function buildLibraryRoom(scene: THREE.Scene): void {
   }
 }
 
+export const STAFF_STATION_POS = new THREE.Vector3(8.5, 0, 6.2);
+
+export function buildStaffStation(scene: THREE.Scene): void {
+  const station = new THREE.Group();
+  station.position.copy(STAFF_STATION_POS);
+
+  // Raised circular platform mat under Staff Desk
+  const pad = new THREE.Mesh(
+    new THREE.CircleGeometry(1.9, 32),
+    new THREE.MeshBasicMaterial({ color: 0x2bb74c, transparent: true, opacity: 0.14 })
+  );
+  pad.rotation.x = -Math.PI / 2;
+  pad.position.y = 0.02;
+  station.add(pad);
+
+  // L-shaped Reception / Admin Desk
+  const counterMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.2 });
+  const topMat = new THREE.MeshStandardMaterial({ color: 0x2bb74c, roughness: 0.4 });
+  const mainCounter = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.95, 0.85), counterMat);
+  mainCounter.position.set(0, 0.475, 0);
+  mainCounter.castShadow = true;
+  mainCounter.receiveShadow = true;
+  station.add(mainCounter);
+
+  const counterTop = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.08, 0.95), topMat);
+  counterTop.position.set(0, 0.96, 0);
+  station.add(counterTop);
+
+  // Dual Admin Monitors
+  const monMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.9,
+  });
+  for (const mx of [-0.45, 0.45]) {
+    const monitor = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.38, 0.04), monMat);
+    monitor.position.set(mx, 1.24, -0.1);
+    station.add(monitor);
+  }
+
+  // Staff Member Avatar seated behind counter
+  const staffAvatar = buildStudentAvatar("staff-admin", "STAFF", 6);
+  staffAvatar.group.position.set(0, -0.15, 0.55);
+  staffAvatar.leftLeg.rotation.x = -Math.PI / 2.2;
+  staffAvatar.rightLeg.rotation.x = -Math.PI / 2.2;
+  staffAvatar.leftArm.rotation.x = -0.85;
+  staffAvatar.rightArm.rotation.x = -0.85;
+  station.add(staffAvatar.group);
+
+  // Floating "GÖREVLİ İSTASYONU" Label
+  const canvas = document.createElement("canvas");
+  canvas.width = 280;
+  canvas.height = 84;
+  drawDeskLabelCanvas(canvas, "GÖREVLİ", "DANIŞMA NOKTASI", "#34d399");
+  const tex = new THREE.CanvasTexture(canvas);
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })
+  );
+  sprite.scale.set(1.65, 0.5, 1);
+  sprite.position.set(0, 2.25, 0);
+  station.add(sprite);
+
+  scene.add(station);
+}
+
+/**
+ * Computes the shortest collision-free corridor path from the Staff Station
+ * to a given desk (using right main corridor + inter-row aisle lanes).
+ */
+export function computeShortestAislePath(desk: Desk3DObjects): {
+  points: THREE.Vector3[];
+  distanceMeters: number;
+  walkSeconds: number;
+} {
+  const start = new THREE.Vector3(STAFF_STATION_POS.x - 1.35, 0.08, STAFF_STATION_POS.z);
+  const rightCorridorX = 7.15;
+  const rowAisleZ = desk.aisleWaypoint.z;
+  const deskApproach = new THREE.Vector3(desk.position.x, 0.08, rowAisleZ);
+  const deskTarget = new THREE.Vector3(desk.position.x, 0.08, desk.seatPosition.z + 0.38);
+
+  const points: THREE.Vector3[] = [
+    start,
+    new THREE.Vector3(rightCorridorX, 0.08, STAFF_STATION_POS.z),
+    new THREE.Vector3(rightCorridorX, 0.08, rowAisleZ),
+    deskApproach,
+    deskTarget,
+  ];
+
+  let totalDist = 0;
+  for (let i = 1; i < points.length; i++) {
+    totalDist += points[i - 1].distanceTo(points[i]);
+  }
+  const distanceMeters = Math.round(totalDist * 10) / 10;
+  const walkSeconds = Math.max(2, Math.round(distanceMeters / 1.25));
+  return { points, distanceMeters, walkSeconds };
+}
+
+export function buildNavigationRoute3D(points: THREE.Vector3[]): {
+  group: THREE.Group;
+  curve: THREE.CatmullRomCurve3;
+  pulseBeads: THREE.Mesh[];
+} {
+  const group = new THREE.Group();
+  const curve = new THREE.CatmullRomCurve3(points, false, "catmullrom", 0.08);
+
+  // Glowing path tube along the floor
+  const tubeGeo = new THREE.TubeGeometry(curve, 64, 0.085, 8, false);
+  const tubeMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.9,
+  });
+  const tube = new THREE.Mesh(tubeGeo, tubeMat);
+  group.add(tube);
+
+  // Target beacon ring at destination
+  const endPt = points[points.length - 1];
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.42, 0.56, 32),
+    new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.9,
+    })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(endPt.x, 0.06, endPt.z);
+  group.add(ring);
+
+  // Animated directional beads flowing from Staff -> Problem Desk
+  const pulseBeads: THREE.Mesh[] = [];
+  const beadGeo = new THREE.SphereGeometry(0.14, 14, 14);
+  const beadMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  for (let i = 0; i < 4; i++) {
+    const bead = new THREE.Mesh(beadGeo, beadMat);
+    group.add(bead);
+    pulseBeads.push(bead);
+  }
+
+  return { group, curve, pulseBeads };
+}
+
 export function drawDeskLabelCanvas(
   canvas: HTMLCanvasElement,
   tableId: string,

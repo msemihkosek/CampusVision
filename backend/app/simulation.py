@@ -273,6 +273,12 @@ class SimulationManager:
         await self.broadcast()
         return self.get_snapshot()
 
+    async def configure_gemini_key(self, api_key: str, model: Optional[str] = None) -> SimulationSnapshot:
+        async with self._lock:
+            self.vision_service.configure_gemini_key(api_key, model_name=model)
+        await self.broadcast()
+        return self.get_snapshot()
+
     def get_clock_state(self) -> ClockState:
         return ClockState(
             sim_minutes=round(self.sim_minutes, 1),

@@ -60,6 +60,12 @@ export const api = {
       body: JSON.stringify({ mode }),
     }),
 
+  setVisionApiKey: (apiKey: string, model?: string) =>
+    requestJson<SimulationSnapshot>("/api/vision/api-key", {
+      method: "POST",
+      body: JSON.stringify({ api_key: apiKey, model }),
+    }),
+
   applyPreset: (preset: DemoPreset) =>
     requestJson<SimulationSnapshot>("/api/demo/preset", {
       method: "POST",

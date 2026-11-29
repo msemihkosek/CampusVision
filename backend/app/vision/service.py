@@ -79,12 +79,35 @@ class VisionService:
         self.last_error = None
         self.active_engine = self._resolve_active_engine_label()
 
+    def _mask_key(self) -> Optional[str]:
+        key = self.gemini_api_key.strip()
+        if not key:
+            return None
+        if len(key) <= 10:
+            return f"{key[:2]}***{key[-2:]}"
+        return f"{key[:5]}...{key[-4:]}"
+
+    def configure_gemini_key(self, api_key: str, model_name: Optional[str] = None) -> None:
+        cleaned = api_key.strip()
+        if model_name and model_name.strip():
+            self.gemini_model = model_name.strip()
+        self.gemini_api_key = cleaned
+        self.gemini_analyzer = (
+            GeminiVisionAnalyzer(api_key=cleaned, model_name=self.gemini_model)
+            if cleaned
+            else None
+        )
+        self.requested_mode = "gemini"
+        self.last_error = None
+        self.active_engine = self._resolve_active_engine_label()
+
     def get_status(self) -> VisionStatusInfo:
         return VisionStatusInfo(
             requested_mode=self.requested_mode,
             active_engine=self.active_engine,
             gemini_configured=self.gemini_analyzer is not None,
             gemini_model=self.gemini_model,
+            api_key_masked=self._mask_key(),
             cache_entries=self.db.count_cached_vision(),
             api_calls_made=self.api_calls_made,
             cache_hits=self.cache_hits,

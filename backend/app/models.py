@@ -79,6 +79,7 @@ class VisionStatusInfo(BaseModel):
     active_engine: str
     gemini_configured: bool
     gemini_model: str
+    api_key_masked: Optional[str] = None
     cache_entries: int
     api_calls_made: int
     cache_hits: int
@@ -114,6 +115,11 @@ class ClockAdvanceRequest(BaseModel):
 
 class VisionModeRequest(BaseModel):
     mode: AIMode
+
+
+class VisionApiKeyRequest(BaseModel):
+    api_key: str = Field(..., min_length=8, max_length=256)
+    model: Optional[str] = Field(default=None, min_length=3, max_length=80)
 
 
 class DemoPresetRequest(BaseModel):

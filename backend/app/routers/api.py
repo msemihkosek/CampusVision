@@ -12,6 +12,7 @@ from app.models import (
     ClockControlRequest,
     DemoPresetRequest,
     ScenarioRequest,
+    VisionApiKeyRequest,
     VisionModeRequest,
     ZoneConfigUpdateRequest,
 )
@@ -110,6 +111,13 @@ async def advance_clock(body: ClockAdvanceRequest, request: Request):
 async def set_vision_mode(body: VisionModeRequest, request: Request):
     sim = request.app.state.sim
     snapshot = await sim.set_vision_mode(body.mode)
+    return snapshot
+
+
+@router.post("/vision/api-key")
+async def set_vision_api_key(body: VisionApiKeyRequest, request: Request):
+    sim = request.app.state.sim
+    snapshot = await sim.configure_gemini_key(body.api_key, model=body.model)
     return snapshot
 
 

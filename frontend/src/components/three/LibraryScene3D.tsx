@@ -7,13 +7,16 @@ import {
 } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { Camera, Eye, EyeOff, Focus, ScanEye, Video } from "lucide-react";
+import { Camera, Eye, EyeOff, Focus, Navigation, ScanEye, Video, X } from "lucide-react";
 import type { ScenarioType, TableState } from "../../types/simulation";
 import {
   buildCctvCamera,
   buildDeskUnit,
   buildLibraryRoom,
+  buildNavigationRoute3D,
+  buildStaffStation,
   buildStudentAvatar,
+  computeShortestAislePath,
   drawDeskLabelCanvas,
   type CctvCamera3D,
   type Desk3DObjects,
@@ -29,9 +32,12 @@ export interface LibraryScene3DHandle {
 interface LibraryScene3DProps {
   tables: TableState[];
   selectedTableId: string;
+  routeTargetTableId: string | null;
   limitMinutes: number;
   simRunning: boolean;
   onSelectTable: (tableId: string) => void;
+  onRequestRoute: (tableId: string) => void;
+  onClearRoute: () => void;
   onAutonomousScenarioChange: (tableId: string, scenario: ScenarioType) => void;
   onAnalyzeLive3D: (base64Jpeg: string) => void;
   analyzing3D: boolean;
@@ -39,7 +45,6 @@ interface LibraryScene3DProps {
 
 const ENTRANCE_POS = new THREE.Vector3(-8.6, 0, 7.2);
 
-// 3 rows x 4 cols = 12 desks
 function getDeskCoords(index: number): { x: number; z: number } {
   const col = index % 4;
   const row = Math.floor(index / 4);
@@ -53,9 +58,12 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
     {
       tables,
       selectedTableId,
+      routeTargetTableId,
       limitMinutes,
       simRunning,
       onSelectTable,
+      onRequestRoute,
+      onClearRoute,
       onAutonomousScenarioChange,
       onAnalyzeLive3D,
       analyzing3D,
@@ -70,6 +78,11 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
     const studentsRef = useRef<Map<string, Student3D>>(new Map());
     const cctvCamerasRef = useRef<CctvCamera3D[]>([]);
     const sceneRef = useRef<THREE.Scene | null>(null);
+    const routeRef = useRef<{
+      group: THREE.Group;
+      curve: THREE.CatmullRomCurve3;
+      pulseBeads: THREE.Mesh[];
+    } | null>(null);
 
     const tablesRef = useRef<TableState[]>(tables);
     const simRunningRef = useRef<boolean>(simRunning);
@@ -79,6 +92,11 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
 
     const [showScanCones, setShowScanCones] = useState(true);
     const [viewMode, setViewMode] = useState<CameraViewMode>("orbit");
+    const [routeMeta, setRouteMeta] = useState<{
+      tableId: string;
+      distanceMeters: number;
+      walkSeconds: number;
+    } | null>(null);
     const showScanConesRef = useRef(showScanCones);
 
     useEffect(() => {
@@ -118,14 +136,14 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x090f1d);
-      scene.fog = new THREE.Fog(0x090f1d, 22, 42);
+      scene.fog = new THREE.Fog(0x090f1d, 24, 44);
       sceneRef.current = scene;
 
-      const width = container.clientWidth || 800;
-      const height = container.clientHeight || 520;
+      const width = container.clientWidth || 860;
+      const height = container.clientHeight || 560;
 
       const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 80);
-      camera.position.set(0, 12.2, 12.8);
+      camera.position.set(1.0, 12.6, 13.4);
       cameraRef.current = camera;
 
       const renderer = new THREE.WebGLRenderer({
@@ -145,8 +163,8 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
       controls.dampingFactor = 0.07;
       controls.maxPolarAngle = Math.PI / 2.15;
       controls.minDistance = 3.5;
-      controls.maxDistance = 26;
-      controls.target.set(0, 0.5, -0.5);
+      controls.maxDistance = 28;
+      controls.target.set(0.6, 0.5, -0.3);
       controlsRef.current = controls;
 
       // Lighting
@@ -160,7 +178,7 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
       dirLight.shadow.mapSize.height = 2048;
       dirLight.shadow.camera.near = 2;
       dirLight.shadow.camera.far = 36;
-      const d = 13;
+      const d = 14;
       dirLight.shadow.camera.left = -d;
       dirLight.shadow.camera.right = d;
       dirLight.shadow.camera.top = d;
@@ -171,8 +189,9 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
       fillLight.position.set(-8, 6, 4);
       scene.add(fillLight);
 
-      // Build Room
+      // Build Room + 3D Staff Station
       buildLibraryRoom(scene);
+      buildStaffStation(scene);
 
       // Build 12 Desks
       const desksMap = new Map<string, Desk3DObjects>();
@@ -185,7 +204,7 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
       }
       desksRef.current = desksMap;
 
-      // Build 4 Ceiling CCTV Cameras covering the 12 desks with toggleable FOV cones
+      // Build 4 Ceiling CCTV Cameras
       const camPlacements: [number, number, number, number, number][] = [
         [-4.2, 4.9, -2.8, -3.4, -2.5],
         [4.2, 4.9, -2.8, 3.4, -2.5],
@@ -212,7 +231,7 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
       const onPointerUp = (e: PointerEvent) => {
         const dx = Math.abs(e.clientX - pointerDownPos.x);
         const dy = Math.abs(e.clientY - pointerDownPos.y);
-        if (dx > 6 || dy > 6) return; // ignore orbit drag
+        if (dx > 6 || dy > 6) return;
 
         const rect = renderer.domElement.getBoundingClientRect();
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -230,18 +249,16 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
       renderer.domElement.addEventListener("pointerdown", onPointerDown);
       renderer.domElement.addEventListener("pointerup", onPointerUp);
 
-      // Resize observer
       const ro = new ResizeObserver(() => {
         if (!container) return;
-        const w = container.clientWidth || 800;
-        const h = container.clientHeight || 520;
+        const w = container.clientWidth || 860;
+        const h = container.clientHeight || 560;
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
       });
       ro.observe(container);
 
-      // Animation & Autonomous Student Simulation Loop
       const clock = new THREE.Clock();
       let spawnAccumulator = 0;
       let animId = 0;
@@ -262,7 +279,18 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
           }
         });
 
-        // 2. Pulse BLUE desks' floor halos
+        // 2. Animate shortest-path flow beads (Staff Station -> Target Desk)
+        if (routeRef.current) {
+          const { curve, pulseBeads } = routeRef.current;
+          pulseBeads.forEach((bead, idx) => {
+            const u = (elapsed * 0.35 + idx / pulseBeads.length) % 1;
+            const pt = curve.getPointAt(u);
+            bead.position.copy(pt);
+            bead.position.y += 0.08;
+          });
+        }
+
+        // 3. Pulse BLUE desks' floor halos
         for (const tState of tablesRef.current) {
           const desk = desksMap.get(tState.table_id);
           if (!desk) continue;
@@ -280,10 +308,9 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
           }
         }
 
-        // 3. Autonomous student walking, sitting, studying, leaving (when Başlat is active!)
+        // 4. Autonomous students when Başlat is active
         if (simRunningRef.current) {
           spawnAccumulator += dt;
-          // Every ~4.5s, if there's an empty table without an incoming student, spawn a walking student!
           if (spawnAccumulator >= 4.5) {
             spawnAccumulator = 0;
             const emptyTables = tablesRef.current.filter(
@@ -307,8 +334,8 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
                   desk.seatPosition.clone(),
                 ];
                 student.waypointIndex = 0;
-                student.sitDuration = 8 + Math.random() * 10; // stays 8-18 real seconds, then leaves
-                student.willLeaveItems = Math.random() < 0.62; // 62% leave laptop/backpack behind!
+                student.sitDuration = 8 + Math.random() * 10;
+                student.willLeaveItems = Math.random() < 0.62;
                 scene.add(student.group);
                 studentsRef.current.set(target.table_id, student);
               }
@@ -316,7 +343,6 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
           }
         }
 
-        // Update all active 3D students
         for (const [tid, student] of Array.from(studentsRef.current.entries())) {
           if (student.state === "walking_in" || student.state === "walking_out") {
             const targetPt = student.waypoints[student.waypointIndex];
@@ -332,13 +358,11 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
               student.waypointIndex += 1;
               if (student.waypointIndex >= student.waypoints.length) {
                 if (student.state === "walking_in") {
-                  // Arrived at desk -> sit down & trigger backend "occupied"
                   student.state = "sitting";
                   student.sitTimer = 0;
-                  student.group.rotation.y = Math.PI; // face desk (-Z)
+                  student.group.rotation.y = Math.PI;
                   onScenarioRef.current(tid, "occupied");
                 } else {
-                  // Exited library -> remove 3D student
                   scene.remove(student.group);
                   studentsRef.current.delete(tid);
                 }
@@ -356,7 +380,6 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
               student.group.position.y = Math.abs(Math.sin(student.walkPhase)) * 0.04;
             }
           } else if (student.state === "sitting") {
-            // Seated studying posture + subtle typing / head nod animation
             student.group.position.y = -0.18;
             student.leftLeg.rotation.x = -Math.PI / 2.2;
             student.rightLeg.rotation.x = -Math.PI / 2.2;
@@ -367,7 +390,6 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
             if (simRunningRef.current) {
               student.sitTimer += dt;
               if (student.sitTimer >= student.sitDuration) {
-                // Stand up and walk out!
                 const desk = desksMap.get(tid);
                 student.state = "walking_out";
                 student.group.position.y = 0;
@@ -401,6 +423,34 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
       };
     }, []);
 
+    // Render or clear shortest-path 3D route when routeTargetTableId changes
+    useEffect(() => {
+      const scene = sceneRef.current;
+      if (!scene) return;
+
+      if (routeRef.current) {
+        scene.remove(routeRef.current.group);
+        routeRef.current = null;
+      }
+
+      if (!routeTargetTableId) {
+        setRouteMeta(null);
+        return;
+      }
+
+      const targetDesk = desksRef.current.get(routeTargetTableId);
+      if (!targetDesk) {
+        setRouteMeta(null);
+        return;
+      }
+
+      const { points, distanceMeters, walkSeconds } = computeShortestAislePath(targetDesk);
+      const nav = buildNavigationRoute3D(points);
+      scene.add(nav.group);
+      routeRef.current = nav;
+      setRouteMeta({ tableId: routeTargetTableId, distanceMeters, walkSeconds });
+    }, [routeTargetTableId]);
+
     // Sync backend 12-table states -> 3D desks, LEDs, belongings & seated students
     useEffect(() => {
       const scene = sceneRef.current;
@@ -410,7 +460,6 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
         const desk = desksRef.current.get(t.table_id);
         if (!desk) continue;
 
-        // 1. Update LED & floor halo color + 3D label
         let hex = 0x10b981;
         let hexStr = "#34d399";
         let statusText = "BOŞ";
@@ -433,7 +482,6 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
         drawDeskLabelCanvas(desk.labelCanvas, t.table_id, statusText, hexStr);
         desk.labelTexture.needsUpdate = true;
 
-        // 2. Show varied 3D belongings matched to Gemini detected items (so Blue desks never all look identical!)
         const showItems = t.scenario === "occupied" || t.scenario === "items_only";
         desk.belongingsGroup.visible = showItems;
         if (showItems) {
@@ -451,14 +499,12 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
             p.headphones.visible = hasAny(["headphone", "earphone", "headset"]);
             p.backpack.visible = hasAny(["backpack", "bag"]);
             p.pencilCase.visible = hasAny(["pencil", "case", "pouch"]);
-            // Ensure at least 1 visible prop if Gemini returned an uncommon item name
             const anyVisible = Object.values(p).some((obj) => obj.visible);
             if (!anyVisible) {
               p.books.visible = true;
               p.backpack.visible = true;
             }
           } else {
-            // Varied fallback combos per desk index
             const variant = desk.deskIndex % 4;
             const p = desk.belongingsParts;
             p.laptop.visible = variant !== 1;
@@ -473,7 +519,6 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
         }
         desk.screenMat.emissiveIntensity = t.scenario === "occupied" ? 1.1 : 0.35;
 
-        // 3. Sync seated 3D student avatar if changed manually / preset
         const existingStudent = studentsRef.current.get(t.table_id);
         if (t.scenario === "occupied") {
           if (!existingStudent) {
@@ -488,7 +533,6 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
             studentsRef.current.set(t.table_id, stu);
           }
         } else {
-          // If backend says empty or items_only and student is currently sitting, make them stand up and walk out
           if (existingStudent && existingStudent.state === "sitting") {
             existingStudent.state = "walking_out";
             existingStudent.group.position.y = 0;
@@ -503,7 +547,6 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
       }
     }, [tables, limitMinutes]);
 
-    // Camera viewpoint switcher
     const applyViewMode = (mode: CameraViewMode) => {
       setViewMode(mode);
       const camera = cameraRef.current;
@@ -511,10 +554,9 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
       if (!camera || !controls) return;
 
       if (mode === "orbit") {
-        camera.position.set(0, 12.2, 12.8);
-        controls.target.set(0, 0.5, -0.5);
+        camera.position.set(1.0, 12.6, 13.4);
+        controls.target.set(0.6, 0.5, -0.3);
       } else if (mode === "cctv") {
-        // Overhead security camera angle looking down across the 12 desks
         camera.position.set(-7.5, 6.2, 6.8);
         controls.target.set(0.5, 0.6, -1.2);
       } else if (mode === "desk") {
@@ -527,7 +569,6 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
       controls.update();
     };
 
-    // If user is in desk-focus mode and clicks another desk, smoothly refocus
     useEffect(() => {
       if (viewMode === "desk") {
         const camera = cameraRef.current;
@@ -548,6 +589,13 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
       onAnalyzeLive3D(b64);
     };
 
+    // Quick route button picks first BLUE table if present, otherwise selected table
+    const handleQuickRoute = () => {
+      const blueTable = tables.find((t) => t.status === "BLUE");
+      const targetId = blueTable?.table_id || selectedTableId;
+      onRequestRoute(targetId);
+    };
+
     return (
       <div className="bankist-card overflow-hidden flex flex-col">
         {/* Clean Bankist Light Toolbar */}
@@ -555,7 +603,7 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
           <div className="flex items-center gap-2.5">
             <Video className="w-4 h-4 text-[#2bb74c]" />
             <span className="text-sm font-semibold text-[#333333]">
-              3D Kütüphane Simülasyonu
+              3D Kütüphane &amp; Görevli İstasyonu
             </span>
             <span
               className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
@@ -569,6 +617,17 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            {/* Shortest Route Button */}
+            <button
+              type="button"
+              onClick={handleQuickRoute}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bankist-gradient-blue text-white text-xs font-medium shadow-xs hover:opacity-95 transition cursor-pointer"
+              title="Görevli istasyonundan sorunlu/seçili masaya en kısa yolu çiz"
+            >
+              <Navigation className="w-3.5 h-3.5" />
+              En Kısa Yolu Göster
+            </button>
+
             {/* Toggle CCTV Scan Cones */}
             <button
               type="button"
@@ -580,7 +639,7 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
               }`}
             >
               {showScanCones ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-              Tarama Açısı: {showScanCones ? "Açık" : "Kapalı"}
+              Tarama: {showScanCones ? "Açık" : "Kapalı"}
             </button>
 
             {/* Camera Viewpoint Presets */}
@@ -611,13 +670,12 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
               })}
             </div>
 
-            {/* Capture current 3D view and run REAL Gemini 3.5 Flash-Lite */}
+            {/* Capture current 3D view and run Gemini */}
             <button
               type="button"
               disabled={analyzing3D}
               onClick={handleCaptureForGemini}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#333333] hover:bg-[#111111] text-white text-xs font-medium transition cursor-pointer disabled:opacity-50"
-              title="Şu anki 3D kamera görüntüsünü gerçek Gemini 3.5 Flash-Lite AI modeline gönder"
             >
               <Camera className="w-3.5 h-3.5" />
               {analyzing3D ? "Taranıyor..." : "3D Kareyi Tara"}
@@ -625,12 +683,32 @@ export const LibraryScene3D = forwardRef<LibraryScene3DHandle, LibraryScene3DPro
           </div>
         </div>
 
-        {/* WebGL Canvas Container */}
-        <div className="relative w-full h-[440px] sm:h-[500px] bg-slate-950">
+        {/* WebGL Canvas Container (Larger on wide desktop) */}
+        <div className="relative w-full h-[460px] sm:h-[540px] xl:h-[600px] bg-slate-950">
           <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
 
+          {/* Active Route HUD Pill */}
+          {routeMeta && (
+            <div className="absolute top-3 left-3 flex items-center gap-3 px-4 py-2 rounded-full bg-white/95 backdrop-blur shadow-md border border-[#bfdbfe] text-xs text-[#1e3a8a]">
+              <Navigation className="w-4 h-4 text-[#2563eb] shrink-0" />
+              <span>
+                <strong>Görevli → {routeMeta.tableId}</strong> · En kısa koridor rotası:{" "}
+                <strong className="font-mono">{routeMeta.distanceMeters} m</strong> (~
+                {routeMeta.walkSeconds} sn)
+              </span>
+              <button
+                type="button"
+                onClick={onClearRoute}
+                className="p-0.5 rounded-full hover:bg-[#dbeafe] text-[#1d4ed8] cursor-pointer"
+                title="Yolu Kapat"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           <div className="absolute bottom-3 left-3 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur text-[11px] text-[#444444] pointer-events-none shadow-xs">
-            Sürükle: Döndür · Tekerlek: Yakınlaş · Masaya Tıkla: Seç
+            Sürükle: Döndür · Tekerlek: Yakınlaş · Masaya Tıkla: Seç · Sağ Ön: Görevli İstasyonu
           </div>
         </div>
       </div>

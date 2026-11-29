@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, List } from "lucide-react";
+import { ApiKeyModal } from "./components/ApiKeyModal";
 import { BankistInfoSection } from "./components/BankistInfoSection";
 import { CameraMonitor, type Live3DScanState } from "./components/CameraMonitor";
 import { ControlBar, type AdminTab } from "./components/ControlBar";
@@ -26,6 +27,8 @@ export default function App() {
   const [adminTab, setAdminTab] = useState<AdminTab>("live");
   const [leftView, setLeftView] = useState<"3d" | "list">("3d");
   const [selectedTableId, setSelectedTableId] = useState<string>("LIB-04");
+  const [routeTargetTableId, setRouteTargetTableId] = useState<string | null>(null);
+  const [apiModalOpen, setApiModalOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [analyzing3D, setAnalyzing3D] = useState(false);
   const [liveScan, setLiveScan] = useState<Live3DScanState | null>(null);
@@ -76,6 +79,13 @@ export default function App() {
     setLiveScan(null);
   }, []);
 
+  const handleShowRoute = useCallback((tableId: string) => {
+    setSelectedTableId(tableId);
+    setRouteTargetTableId(tableId);
+    setAdminTab("live");
+    setLeftView("3d");
+  }, []);
+
   const handleScenarioChange = useCallback((tableId: string, scenario: ScenarioType) => {
     setSelectedTableId(tableId);
     setLiveScan(null);
@@ -111,6 +121,9 @@ export default function App() {
   }, []);
 
   const handleStaffAction = (tableId: string) => {
+    if (routeTargetTableId === tableId) {
+      setRouteTargetTableId(null);
+    }
     void runAction(() => api.staffAction(tableId));
   };
 
@@ -138,16 +151,35 @@ export default function App() {
   };
 
   const handlePreset = (preset: DemoPreset) => {
+    setRouteTargetTableId(null);
     void runAction(() => api.applyPreset(preset));
+  };
+
+  const handleSaveApiKey = async (apiKey: string, model: string) => {
+    const updated = await api.setVisionApiKey(apiKey, model);
+    setSnapshot(updated);
   };
 
   return (
     <div className="min-h-screen bg-[#f3f3f3] text-[#444444] flex flex-col">
-      <HeaderBar role={role} onRoleChange={setRole} wsConnected={wsConnected} />
+      <HeaderBar
+        role={role}
+        onRoleChange={setRole}
+        wsConnected={wsConnected}
+        visionStatus={snapshot?.vision_status}
+        onOpenApiModal={() => setApiModalOpen(true)}
+      />
+
+      <ApiKeyModal
+        open={apiModalOpen}
+        visionStatus={snapshot?.vision_status}
+        onClose={() => setApiModalOpen(false)}
+        onSaveKey={handleSaveApiKey}
+      />
 
       <main className="flex-1 w-full">
         {errorMsg && (
-          <div className="max-w-7xl mx-auto px-6 pt-4">
+          <div className="max-w-[1680px] mx-auto px-6 xl:px-10 pt-4">
             <div className="px-4 py-2.5 rounded-xl bg-[#fff1f2] border border-[#fecdd3] text-[#be123c] text-xs">
               ⚠️ {errorMsg}
             </div>
@@ -167,7 +199,7 @@ export default function App() {
             clock={snapshot.clock}
           />
         ) : (
-          <div className="max-w-7xl mx-auto px-6 py-6 space-y-6">
+          <div className="max-w-[1680px] mx-auto px-6 xl:px-10 py-6 space-y-6">
             <ControlBar
               stats={libraryStats}
               clock={snapshot.clock}
@@ -183,9 +215,9 @@ export default function App() {
             ) : adminTab === "how" ? (
               <BankistInfoSection />
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                {/* Left Column: Clean 2-tab focus (3D Library OR 12-Desk Bankist List) */}
-                <div className="lg:col-span-7 space-y-4">
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                {/* Wide Desktop Left Column (8 cols): 3D Library & Staff Station OR 12-Desk List */}
+                <div className="xl:col-span-8 space-y-4">
                   <div className="inline-flex p-1 rounded-full bg-white border border-[#e5e5e5] shadow-xs">
                     <button
                       type="button"
@@ -218,9 +250,12 @@ export default function App() {
                       ref={scene3DRef}
                       tables={libraryTables}
                       selectedTableId={selectedTable?.table_id ?? "LIB-04"}
+                      routeTargetTableId={routeTargetTableId}
                       limitMinutes={libraryStats.unattended_limit_minutes}
                       simRunning={!snapshot.clock.paused}
                       onSelectTable={handleSelectTable}
+                      onRequestRoute={handleShowRoute}
+                      onClearRoute={() => setRouteTargetTableId(null)}
                       onAutonomousScenarioChange={handleAutonomousScenarioChange}
                       onAnalyzeLive3D={handleAnalyzeLive3D}
                       analyzing3D={analyzing3D}
@@ -236,8 +271,8 @@ export default function App() {
                   )}
                 </div>
 
-                {/* Right Column: Bankist White CCTV Card + Blue & Yellow Gradient Cards */}
-                <div className="lg:col-span-5">
+                {/* Wide Desktop Right Column (4 cols): Bankist White CCTV + Blue & Yellow Cards */}
+                <div className="xl:col-span-4">
                   <CameraMonitor
                     table={selectedTable}
                     stats={libraryStats}
@@ -247,6 +282,7 @@ export default function App() {
                     liveScan={liveScan}
                     onClearLiveScan={() => setLiveScan(null)}
                     onStaffAction={handleStaffAction}
+                    onShowRoute={handleShowRoute}
                     onScenarioChange={handleScenarioChange}
                     onAdvance={handleAdvance}
                     onThresholdChange={handleThresholdChange}

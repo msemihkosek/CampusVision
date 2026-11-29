@@ -74,3 +74,18 @@ def test_staff_action_log_persists_in_sqlite(tmp_path: Path):
     assert len(logs) == 1
     assert logs[0].table_id == "LIB-04"
     assert logs[0].detected_items == ["laptop", "backpack"]
+
+
+def test_runtime_gemini_api_key_configuration_masks_secret(tmp_path: Path):
+    db = Database(tmp_path / "keys.db")
+    svc = VisionService(db=db, gemini_api_key="", initial_mode="cache_only")
+    assert svc.get_status().gemini_configured is False
+    assert svc.get_status().api_key_masked is None
+
+    svc.configure_gemini_key("AIzaSyTestSecretKey1234567890", model_name="gemini-2.5-flash-lite")
+    status = svc.get_status()
+    assert status.gemini_configured is True
+    assert status.requested_mode == "gemini"
+    assert status.gemini_model == "gemini-2.5-flash-lite"
+    assert status.api_key_masked == "AIzaS...7890"
+    assert "SecretKey" not in (status.api_key_masked or "")

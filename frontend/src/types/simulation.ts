@@ -70,6 +70,7 @@ export interface VisionStatusInfo {
   active_engine: string;
   gemini_configured: boolean;
   gemini_model: string;
+  api_key_masked: string | null;
   cache_entries: int;
   api_calls_made: number;
   cache_hits: number;
