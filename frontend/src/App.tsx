@@ -272,6 +272,7 @@ export default function App() {
             onTogglePause={handleTogglePause}
             onSpeedChange={handleSpeedChange}
             onAdvance={handleAdvance}
+            onThresholdChange={handleThresholdChange}
           />
         ) : (
           <div className="max-w-[1680px] mx-auto px-6 xl:px-10 py-6 space-y-6">

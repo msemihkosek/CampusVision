@@ -23,6 +23,8 @@ export function ControlBar({
   onTogglePause,
 }: ControlBarProps) {
   const occPct = Math.round(stats.occupancy_ratio * 100);
+  const thresholdPct = Math.round(stats.occupancy_threshold * 100);
+  const isCrowded = occPct > thresholdPct;
 
   return (
     <section className="space-y-5 pb-4 border-b border-[#e2e2e2]">
@@ -57,8 +59,19 @@ export function ControlBar({
 
         <div className="flex items-center gap-5">
           <div className="text-right">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-[#777777]">
-              Genel Doluluk
+            <div className="flex items-center justify-end gap-2">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-[#777777]">
+                Genel Doluluk
+              </span>
+              <span
+                className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                  isCrowded
+                    ? "bankist-gradient-red text-white"
+                    : "bg-[#eefbf1] text-[#177f2f]"
+                }`}
+              >
+                {isCrowded ? `YOĞUN (>%${thresholdPct})` : `NORMAL (≤%${thresholdPct})`}
+              </span>
             </div>
             <div className="text-4xl font-semibold text-[#333333] tracking-tight leading-none mt-1">
               %{occPct}

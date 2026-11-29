@@ -24,9 +24,11 @@ interface StudentViewProps {
   onTogglePause: () => void;
   onSpeedChange: (minsPerSec: number) => void;
   onAdvance: (minutes: number) => void;
+  onThresholdChange: (threshold: number) => void;
 }
 
 const SPEED_OPTIONS = [1, 5, 10, 30] as const;
+const DENSITY_PRESETS = [50, 60, 75] as const;
 
 export function StudentView({
   stats,
@@ -36,6 +38,7 @@ export function StudentView({
   onTogglePause,
   onSpeedChange,
   onAdvance,
+  onThresholdChange,
 }: StudentViewProps) {
   const [viewMode, setViewMode] = useState<"map" | "cards">("map");
   const [filterMode, setFilterMode] = useState<"all" | "available">("all");
@@ -44,6 +47,8 @@ export function StudentView({
   const availableCount = stats.green_count;
   const totalCount = stats.total_tables;
   const occPct = Math.round(stats.occupancy_ratio * 100);
+  const thresholdPct = Math.round(stats.occupancy_threshold * 100);
+  const isCrowded = occPct > thresholdPct;
 
   const visibleTables = useMemo(() => {
     if (filterMode === "available") {
@@ -121,6 +126,30 @@ export function StudentView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Density Threshold Selector (%50 / %60 / %75) */}
+          <div className="inline-flex items-center gap-1 bg-[#f3f3f3] p-1 rounded-full border border-[#e5e5e5]">
+            <span className="px-2 text-[11px] font-medium text-[#666666]">
+              Yoğunluk Eşiği:
+            </span>
+            {DENSITY_PRESETS.map((pct) => (
+              <button
+                key={pct}
+                type="button"
+                disabled={busy}
+                onClick={() => onThresholdChange(pct / 100)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold transition cursor-pointer ${
+                  thresholdPct === pct
+                    ? isCrowded
+                      ? "bankist-gradient-red text-white shadow-xs"
+                      : "bg-[#2bb74c] text-white shadow-xs"
+                    : "text-[#555555] hover:text-[#222222]"
+                }`}
+              >
+                %{pct}
+              </button>
+            ))}
+          </div>
+
           {/* Speed Selector: 1x, 5x, 10x, 30x */}
           <div className="inline-flex items-center gap-1 bg-[#f3f3f3] p-1 rounded-full border border-[#e5e5e5]">
             <span className="inline-flex items-center gap-1 px-2 text-[11px] font-medium text-[#666666]">
@@ -323,39 +352,50 @@ export function StudentView({
 
         {/* Right: Bankist Gradient Info Cards (No Camera, No Technical Clutter) */}
         <aside className="xl:col-span-4 space-y-5">
-          {/* Card 1: Bankist Primary Green Gradient Recommendation */}
-          <div className="bankist-gradient-green rounded-2xl p-6 text-white shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
+          {/* Card 1: Bankist Recommendation Card — turns Red/Amber when > selected threshold ("Yoğun") */}
+          <div
+            className={`${
+              isCrowded ? "bankist-gradient-red" : "bankist-gradient-green"
+            } rounded-2xl p-6 text-white shadow-sm space-y-4 transition-all`}
+          >
+            <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full">
-                Öğrenci Önerisi
+                {isCrowded ? `YOĞUN (%${occPct} > %${thresholdPct})` : `RAHAT (%${occPct} ≤ %${thresholdPct})`}
               </span>
               <span className="text-xs font-mono opacity-90">{clock.formatted_time}</span>
             </div>
 
             <h3 className="text-2xl font-semibold leading-snug">
-              {availableCount >= 3
-                ? "Şu an rahatça yer bulabilirsin"
-                : availableCount > 0
-                ? `Son ${availableCount} boş masa kaldı`
-                : "Kütüphane şu an tamamen dolu"}
+              {availableCount === 0
+                ? "Kütüphane tamamen dolu"
+                : isCrowded
+                ? `Kütüphane yoğun — ${availableCount} boş masa kaldı`
+                : "Şu an rahatça yer bulabilirsin"}
             </h3>
 
             <p className="text-sm text-white/90 leading-relaxed">
-              {availableCount > 0
-                ? `1. Kat Çalışma Salonu'nda şu an ${availableCount} adet müsait masa bulunuyor. Tavandan haritada yeşil bir masaya tıklayıp yerini görebilirsin.`
-                : "Şu an tüm masalar dolu. Kısa süre içinde boşalan masalar bu ekranda otomatik olarak yeşile dönecektir."}
+              {availableCount === 0
+                ? "Şu an tüm masalar dolu. Kısa süre içinde boşalan masalar bu ekranda otomatik olarak yeşile dönecektir."
+                : isCrowded
+                ? `Doluluk oranı seçili %${thresholdPct} sınırını geçti (%${occPct}). Yine de ${availableCount} boş masadan birini haritadan seçebilirsin.`
+                : `1. Kat Çalışma Salonu'nda şu an ${availableCount} adet müsait masa bulunuyor. Tavandan haritada yeşil bir masaya tıklayıp yerini görebilirsin.`}
             </p>
 
-            {/* Clean occupancy progress bar */}
+            {/* Clean occupancy progress bar with threshold marker */}
             <div className="space-y-1.5 pt-1">
               <div className="flex justify-between text-xs font-medium text-white/90">
-                <span>Salon Doluluk Oranı</span>
+                <span>Salon Doluluk Oranı (Eşik: %{thresholdPct})</span>
                 <span>%{occPct}</span>
               </div>
-              <div className="h-2.5 rounded-full bg-white/25 overflow-hidden">
+              <div className="relative h-2.5 rounded-full bg-white/25 overflow-hidden">
                 <div
                   className="h-full bg-white rounded-full transition-all duration-300"
                   style={{ width: `${occPct}%` }}
+                />
+                <div
+                  className="absolute top-0 bottom-0 w-0.5 bg-[#333333]/80"
+                  style={{ left: `${thresholdPct}%` }}
+                  title={`Yoğunluk Eşiği: %${thresholdPct}`}
                 />
               </div>
             </div>

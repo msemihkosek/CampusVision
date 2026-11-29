@@ -334,11 +334,28 @@ export function CameraMonitor({
           ))}
         </div>
 
-        {/* Threshold Slider */}
-        <div className="space-y-1">
-          <div className="flex justify-between text-xs font-medium">
-            <span>Mavi Uyarı Doluluk Eşiği</span>
-            <span className="font-mono font-bold">%{thresholdPct}</span>
+        {/* Threshold Presets (%50 / %60 / %75) + Fine Slider */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-medium gap-2">
+            <span>Yoğunluk &amp; Mavi Eşiği</span>
+            <div className="flex items-center gap-1">
+              {[50, 60, 75].map((pct) => (
+                <button
+                  key={pct}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onThresholdChange(pct / 100)}
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold transition cursor-pointer ${
+                    thresholdPct === pct
+                      ? "bg-[#333333] text-white"
+                      : "bg-white/75 hover:bg-white text-[#333333]"
+                  }`}
+                >
+                  %{pct}
+                </button>
+              ))}
+              <span className="font-mono font-bold ml-1">%{thresholdPct}</span>
+            </div>
           </div>
           <input
             type="range"
